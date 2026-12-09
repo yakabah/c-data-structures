@@ -1,0 +1,11 @@
+-std=c11
+-Iinclude
+-Wall
+-Wextra
+-Wpedantic
+-Wconversion
+-Wshadow
+-Wstrict-prototypes
+-Wmissing-prototypes
+-O0
+-g
