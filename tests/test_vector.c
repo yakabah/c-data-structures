@@ -295,11 +295,239 @@ cleanup:
   return all_passed;
 }
 
+static bool test_vector_queries(void) {
+  bool all_passed = true;
+  struct vector vec = {0};
+
+  bool passed = vector_size(NULL) == 0 &&
+                vector_capacity(NULL) == 0 &&
+                vector_is_empty(NULL);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: queries_null\n");
+  } else {
+    fprintf(stderr, "FAIL: queries_null\n");
+  }
+
+  passed = vector_size(&vec) == 0 &&
+           vector_capacity(&vec) == 0 &&
+           vector_is_empty(&vec);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: queries_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: queries_empty\n");
+    goto cleanup;
+  }
+
+  if (vector_reserve(&vec, 4) != 0) {
+    fprintf(stderr, "FAIL: queries_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  passed = vector_size(&vec) == 0 &&
+           vector_capacity(&vec) == 4 &&
+           vector_is_empty(&vec);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: queries_reserved\n");
+  } else {
+    fprintf(stderr, "FAIL: queries_reserved\n");
+    goto cleanup;
+  }
+
+  vec.data[0] = 10;
+  vec.data[1] = 20;
+  vec.size = 2;
+
+  passed = vector_size(&vec) == 2 &&
+           vector_capacity(&vec) == 4 &&
+           !vector_is_empty(&vec);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: queries_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: queries_nonempty\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
+static bool test_vector_get(void) {
+  bool all_passed = true;
+  struct vector vec = {0};
+
+  size_t index = 0;
+  int out = -999;
+  int ret = vector_get(NULL, index, &out);
+  bool passed = ret == -1 && out == -999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: get_null_vector\n");
+  } else {
+    fprintf(stderr, "FAIL: get_null_vector\n");
+  }
+
+  index = 0;
+  out = -999;
+  ret = vector_get(&vec, index, &out);
+  passed = ret == -1 && out == -999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: get_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: get_empty\n");
+    goto cleanup;
+  }
+
+  size_t size = 3;
+  size_t capacity = 4;
+  if (vector_reserve(&vec, capacity) != 0 || vec.data == NULL) {
+    fprintf(stderr, "FAIL: get_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  vec.data[0] = 10;
+  vec.data[1] = 20;
+  vec.data[2] = 30;
+  vec.data[3] = 40;
+  vec.size = size;
+
+  index = 2;
+  out = -999;
+  ret = vector_get(&vec, index, &out);
+  passed = ret == 0 && out == 30;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: get_valid\n");
+  } else {
+    fprintf(stderr, "FAIL: get_valid\n");
+    goto cleanup;
+  }
+
+  index = 3;
+  out = -999;
+  ret = vector_get(&vec, index, &out);
+  passed = ret == -1 && out == -999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: get_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: get_out_of_range\n");
+    goto cleanup;
+  }
+
+  index = 1;
+  ret = vector_get(&vec, index, NULL);
+  passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: get_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: get_null_out\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
+static bool test_vector_set(void) {
+  bool all_passed = true;
+  struct vector vec = {0};
+
+  size_t index = 0;
+  int value = 0;
+  int ret = vector_set(NULL, index, value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: set_null_vector\n");
+  } else {
+    fprintf(stderr, "FAIL: set_null_vector\n");
+  }
+
+  index = 0;
+  value = 0;
+  ret = vector_set(&vec, index, value);
+  passed = ret == -1 && vector_is_reset(&vec);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: set_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: set_empty\n");
+    goto cleanup;
+  }
+
+  size_t capacity = 4;
+  if (vector_reserve(&vec, capacity) != 0 || vec.data == NULL) {
+    fprintf(stderr, "FAIL: set_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  vec.data[0] = 10;
+  vec.data[1] = 20;
+  vec.data[2] = 30;
+  vec.data[3] = 40;
+  vec.size = 3;
+
+  index = 1;
+  value = 99;
+  ret = vector_set(&vec, index, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 3 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 99 &&
+           vec.data[2] == 30 &&
+           vec.data[3] == 40;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: set_valid\n");
+  } else {
+    fprintf(stderr, "FAIL: set_valid\n");
+    goto cleanup;
+  }
+
+  index = 3;
+  value = 99;
+  ret = vector_set(&vec, index, value);
+  passed = ret == -1 &&
+           vec.data != NULL &&
+           vec.size == 3 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 99 &&
+           vec.data[2] == 30 &&
+           vec.data[3] == 40;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: set_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: set_out_of_range\n");
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_vector_init();
   passed &= test_vector_destroy();
   passed &= test_vector_reserve();
   passed &= test_vector_shrink_to_fit();
+  passed &= test_vector_queries();
+  passed &= test_vector_get();
+  passed &= test_vector_set();
 
   if (!passed) {
     return EXIT_FAILURE;

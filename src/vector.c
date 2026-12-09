@@ -1,9 +1,11 @@
 #include "vector.h"
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 
+/* Lifecycle */
 int vector_init(struct vector *vec) {
   if (vec == NULL) {
     return -1;
@@ -23,6 +25,32 @@ void vector_destroy(struct vector *vec) {
   *vec = (struct vector){0};
 }
 
+/* Queries */
+size_t vector_size(const struct vector *vec) {
+  if (vec == NULL) {
+    return 0;
+  }
+
+  return vec->size;
+}
+
+size_t vector_capacity(const struct vector *vec) {
+  if (vec == NULL) {
+    return 0;
+  }
+
+  return vec->capacity;
+}
+
+bool vector_is_empty(const struct vector *vec) {
+  if (vec == NULL) {
+    return true;
+  }
+
+  return vec->size == 0;
+}
+
+/* Capacity management */
 int vector_reserve(struct vector *vec, size_t capacity) {
   if (vec == NULL) {
     return -1;
@@ -70,6 +98,35 @@ int vector_shrink_to_fit(struct vector *vec) {
 
   vec->data = new_data;
   vec->capacity = vec->size;
+
+  return 0;
+}
+
+/* Element access */
+int vector_get(const struct vector *vec, size_t index, int *out) {
+  if (vec == NULL || out == NULL) {
+    return -1;
+  }
+
+  if (index >= vec->size) {
+    return -1;
+  }
+
+  *out = vec->data[index];
+
+  return 0;
+}
+
+int vector_set(struct vector *vec, size_t index, int value) {
+  if (vec == NULL) {
+    return -1;
+  }
+
+  if (index >= vec->size) {
+    return -1;
+  }
+
+  vec->data[index] = value;
 
   return 0;
 }
