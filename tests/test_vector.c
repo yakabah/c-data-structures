@@ -704,6 +704,340 @@ cleanup:
   return all_passed;
 }
 
+static int vector_prepare(struct vector *vec, const int *values, size_t count,
+                          size_t capacity) {
+  if (vec == NULL || (values == NULL && count != 0) || count > capacity) {
+    return -1;
+  }
+
+  vector_destroy(vec);
+
+  if (vector_reserve(vec, capacity) != 0) {
+    return -1;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    if (vector_push_back(vec, values[i]) != 0) {
+      return -1;
+    }
+  }
+
+  return 0;
+}
+
+static bool test_vector_insert(void) {
+  bool all_passed = true;
+  struct vector vec = {0};
+
+  size_t index = 0;
+  int value = 10;
+  int ret = vector_insert(NULL, index, value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_null_vector\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_null_vector\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  value = 10;
+  ret = vector_insert(&vec, index, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 1 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_empty\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30};
+
+  if (vector_prepare(&vec, values, 3, 4) != 0) {
+    fprintf(stderr, "FAIL: insert_front_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 0;
+  value = 99;
+  ret = vector_insert(&vec, index, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 4 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 99 &&
+           vec.data[1] == 10 &&
+           vec.data[2] == 20 &&
+           vec.data[3] == 30;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_front\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_front\n");
+    goto cleanup;
+  }
+
+  if (vector_prepare(&vec, values, 3, 4) != 0) {
+    fprintf(stderr, "FAIL: insert_middle_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 1;
+  value = 99;
+  ret = vector_insert(&vec, index, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 4 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 99 &&
+           vec.data[2] == 20 &&
+           vec.data[3] == 30;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_middle\n");
+    goto cleanup;
+  }
+
+  if (vector_prepare(&vec, values, 3, 4) != 0) {
+    fprintf(stderr, "FAIL: insert_back_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 3;
+  value = 99;
+  ret = vector_insert(&vec, index, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 4 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20 &&
+           vec.data[2] == 30 &&
+           vec.data[3] == 99;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_back\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_back\n");
+    goto cleanup;
+  }
+
+  const int grow_values[] = {10, 20, 30, 40};
+
+  if (vector_prepare(&vec, grow_values, 4, 4) != 0) {
+    fprintf(stderr, "FAIL: insert_grow_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 1;
+  value = 99;
+  ret = vector_insert(&vec, index, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 5 &&
+           vec.capacity == 8 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 99 &&
+           vec.data[2] == 20 &&
+           vec.data[3] == 30 &&
+           vec.data[4] == 40;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_grow\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_grow\n");
+    goto cleanup;
+  }
+
+  if (vector_prepare(&vec, grow_values, 4, 4) != 0) {
+    fprintf(stderr, "FAIL: insert_out_of_range_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 5;
+  value = 99;
+  ret = vector_insert(&vec, index, value);
+  passed = ret == -1 &&
+           vec.data != NULL &&
+           vec.size == 4 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20 &&
+           vec.data[2] == 30 &&
+           vec.data[3] == 40;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_out_of_range\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
+static bool test_vector_erase(void) {
+  bool all_passed = true;
+  struct vector vec = {0};
+
+  size_t index = 0;
+  int ret = vector_erase(NULL, index);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_null\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_null\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  ret = vector_erase(&vec, index);
+  passed = ret == -1 && vector_is_reset(&vec);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_empty\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30, 40};
+
+  if (vector_prepare(&vec, values, 4, 4) != 0) {
+    fprintf(stderr, "FAIL: erase_middle_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 1;
+  ret = vector_erase(&vec, index);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 3 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 30 &&
+           vec.data[2] == 40;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_middle\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  ret = vector_erase(&vec, index);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 2 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 30 &&
+           vec.data[1] == 40;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_front\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_front\n");
+    goto cleanup;
+  }
+
+  index = 1;
+  ret = vector_erase(&vec, index);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 1 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 30;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_back\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_back\n");
+    goto cleanup;
+  }
+
+  index = 1;
+  ret = vector_erase(&vec, index);
+  passed = ret == -1 &&
+           vec.data != NULL &&
+           vec.size == 1 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 30;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_out_of_range\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
+static bool test_vector_clear(void) {
+  bool all_passed = true;
+  struct vector vec = {0};
+
+  vector_clear(NULL);
+  printf("PASS: clear_null\n");
+
+  vector_clear(&vec);
+  bool passed = vector_is_reset(&vec);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_empty\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30};
+
+  if (vector_prepare(&vec, values, 3, 4) != 0) {
+    fprintf(stderr, "FAIL: clear_nonempty_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  uintptr_t original_address = (uintptr_t)(void *)vec.data;
+  vector_clear(&vec);
+  passed = vec.data != NULL &&
+           vec.size == 0 &&
+           vec.capacity == 4 &&
+           (uintptr_t)(void *)vec.data == original_address;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_nonempty\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_vector_init();
   passed &= test_vector_destroy();
@@ -714,6 +1048,9 @@ int main(void) {
   passed &= test_vector_set();
   passed &= test_vector_push_back();
   passed &= test_vector_pop_back();
+  passed &= test_vector_insert();
+  passed &= test_vector_erase();
+  passed &= test_vector_clear();
 
   if (!passed) {
     return EXIT_FAILURE;

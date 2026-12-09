@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define VECTOR_INITIAL_CAPACITY 4
 
@@ -188,4 +189,55 @@ int vector_pop_back(struct vector *vec, int *out) {
   vec->size--;
 
   return 0;
+}
+
+int vector_insert(struct vector *vec, size_t index, int value) {
+  if (vec == NULL) {
+    return -1;
+  }
+
+  if (index > vec->size) {
+    return -1;
+  }
+
+  if (vector_ensure_space(vec) != 0) {
+    return -1;
+  }
+
+  if (index < vec->size) {
+    memmove(vec->data + index + 1, vec->data + index,
+            (vec->size - index) * sizeof(*vec->data));
+  }
+
+  vec->data[index] = value;
+  vec->size++;
+
+  return 0;
+}
+
+int vector_erase(struct vector *vec, size_t index) {
+  if (vec == NULL) {
+    return -1;
+  }
+
+  if (index >= vec->size) {
+    return -1;
+  }
+
+  if (index < vec->size - 1) {
+    memmove(vec->data + index, vec->data + index + 1,
+            (vec->size - index - 1) * sizeof(*vec->data));
+  }
+
+  vec->size--;
+
+  return 0;
+}
+
+void vector_clear(struct vector *vec) {
+  if (vec == NULL) {
+    return;
+  }
+
+  vec->size = 0;
 }
