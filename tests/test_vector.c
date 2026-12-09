@@ -520,6 +520,190 @@ cleanup:
   return all_passed;
 }
 
+static bool test_vector_push_back(void) {
+  bool all_passed = true;
+
+  struct vector vec = {0};
+  int value = 10;
+  int ret = vector_push_back(NULL, value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_null\n");
+  } else {
+    fprintf(stderr, "FAIL: push_null\n");
+  }
+
+  ret = vector_push_back(&vec, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 1 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_first\n");
+  } else {
+    fprintf(stderr, "FAIL: push_first\n");
+    goto cleanup;
+  }
+
+  value = 20;
+  ret = vector_push_back(&vec, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 2 &&
+           vec.capacity == 4 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_with_space\n");
+  } else {
+    fprintf(stderr, "FAIL: push_with_space\n");
+    goto cleanup;
+  }
+
+  if (vector_push_back(&vec, 30) != 0 || vector_push_back(&vec, 40) != 0) {
+    fprintf(stderr, "FAIL: push_grow_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  value = 50;
+  ret = vector_push_back(&vec, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 5 &&
+           vec.capacity == 8 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20 &&
+           vec.data[2] == 30 &&
+           vec.data[3] == 40 &&
+           vec.data[4] == 50;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_grow\n");
+  } else {
+    fprintf(stderr, "FAIL: push_grow\n");
+    goto cleanup;
+  }
+
+  vector_destroy(&vec);
+  if (vector_reserve(&vec, 3) != 0 ||
+      vector_push_back(&vec, 10) != 0 ||
+      vector_push_back(&vec, 20) != 0 ||
+      vector_push_back(&vec, 30) != 0) {
+    fprintf(stderr, "FAIL: push_grow_non_power_of_two_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  value = 40;
+  ret = vector_push_back(&vec, value);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 4 &&
+           vec.capacity == 6 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20 &&
+           vec.data[2] == 30 &&
+           vec.data[3] == 40;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_grow_non_power_of_two\n");
+  } else {
+    fprintf(stderr, "FAIL: push_grow_non_power_of_two\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
+static bool test_vector_pop_back(void) {
+  bool all_passed = true;
+
+  struct vector vec = {0};
+  int out = -99;
+  int ret = vector_pop_back(NULL, &out);
+  bool passed = ret == -1 && out == -99;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_null_vector\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_null_vector\n");
+  }
+
+  out = -99;
+  ret = vector_pop_back(&vec, &out);
+  passed = ret == -1 && vector_is_reset(&vec) && out == -99;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_empty\n");
+    goto cleanup;
+  }
+
+  if (vector_reserve(&vec, 2) != 0 ||
+      vector_push_back(&vec, 10) != 0 ||
+      vector_push_back(&vec, 20) != 0) {
+    fprintf(stderr, "FAIL: pop_null_out_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  ret = vector_pop_back(&vec, NULL);
+  passed = ret == -1 &&
+           vec.data != NULL &&
+           vec.size == 2 &&
+           vec.capacity == 2 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_null_out\n");
+    goto cleanup;
+  }
+
+  ret = vector_pop_back(&vec, &out);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 1 &&
+           vec.capacity == 2 &&
+           vec.data[0] == 10 &&
+           out == 20;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_valid\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_valid\n");
+    goto cleanup;
+  }
+
+  ret = vector_pop_back(&vec, &out);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 0 &&
+           vec.capacity == 2 &&
+           out == 10;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_last\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_last\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_vector_init();
   passed &= test_vector_destroy();
@@ -528,6 +712,8 @@ int main(void) {
   passed &= test_vector_queries();
   passed &= test_vector_get();
   passed &= test_vector_set();
+  passed &= test_vector_push_back();
+  passed &= test_vector_pop_back();
 
   if (!passed) {
     return EXIT_FAILURE;

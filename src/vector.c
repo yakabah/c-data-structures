@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <stdlib.h>
 
+#define VECTOR_INITIAL_CAPACITY 4
+
 /* Lifecycle */
 int vector_init(struct vector *vec) {
   if (vec == NULL) {
@@ -102,6 +104,32 @@ int vector_shrink_to_fit(struct vector *vec) {
   return 0;
 }
 
+static int vector_ensure_space(struct vector *vec) {
+  if (vec->size < vec->capacity) {
+    return 0;
+  }
+
+  const size_t max_capacity = SIZE_MAX / sizeof(*vec->data);
+
+  if (vec->capacity == max_capacity) {
+    return -1;
+  }
+
+  size_t new_capacity;
+
+  if (vec->capacity == 0) {
+    new_capacity = max_capacity < VECTOR_INITIAL_CAPACITY
+                       ? max_capacity
+                       : VECTOR_INITIAL_CAPACITY;
+  } else if (vec->capacity > max_capacity / 2) {
+    new_capacity = max_capacity;
+  } else {
+    new_capacity = 2 * vec->capacity;
+  }
+
+  return vector_reserve(vec, new_capacity);
+}
+
 /* Element access */
 int vector_get(const struct vector *vec, size_t index, int *out) {
   if (vec == NULL || out == NULL) {
@@ -127,6 +155,37 @@ int vector_set(struct vector *vec, size_t index, int value) {
   }
 
   vec->data[index] = value;
+
+  return 0;
+}
+
+/* Modifiers */
+int vector_push_back(struct vector *vec, int value) {
+  if (vec == NULL) {
+    return -1;
+  }
+
+  if (vector_ensure_space(vec) != 0) {
+    return -1;
+  }
+
+  vec->data[vec->size] = value;
+  vec->size++;
+
+  return 0;
+}
+
+int vector_pop_back(struct vector *vec, int *out) {
+  if (vec == NULL || out == NULL) {
+    return -1;
+  }
+
+  if (vec->size == 0) {
+    return -1;
+  }
+
+  *out = vec->data[vec->size - 1];
+  vec->size--;
 
   return 0;
 }
