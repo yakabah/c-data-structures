@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -90,9 +91,215 @@ static bool test_vector_destroy(void) {
   return all_passed;
 }
 
+static bool test_vector_reserve(void) {
+  bool all_passed = true;
+
+  struct vector vec = {0};
+  int ret = vector_reserve(&vec, 0);
+  bool passed = ret == 0 && vector_is_reset(&vec);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: reserve_zero\n");
+  } else {
+    fprintf(stderr, "FAIL: reserve_zero\n");
+    goto cleanup;
+  }
+
+  size_t capacity = 4;
+
+  ret = vector_reserve(&vec, capacity);
+
+  passed = ret == 0 && vec.data != NULL && vec.size == 0 && vec.capacity == 4;
+  all_passed &= passed;
+
+  if (passed) {
+    vec.data[3] = 42;
+    printf("PASS: reserve_init\n");
+  } else {
+    fprintf(stderr, "FAIL: reserve_init\n");
+    goto cleanup;
+  }
+
+  vec.data[0] = 10;
+  vec.data[1] = 20;
+  vec.size = 2;
+  capacity = 8;
+
+  ret = vector_reserve(&vec, capacity);
+
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 2 &&
+           vec.capacity == 8 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+
+  if (passed) {
+    vec.data[7] = 52;
+    printf("PASS: reserve_grow\n");
+  } else {
+    fprintf(stderr, "FAIL: reserve_grow\n");
+    goto cleanup;
+  }
+
+  int *original_data = vec.data;
+  ret = vector_reserve(&vec, vec.capacity);
+  passed = ret == 0 &&
+           vec.data == original_data &&
+           vec.size == 2 &&
+           vec.capacity == 8 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: reserve_same\n");
+  } else {
+    fprintf(stderr, "FAIL: reserve_same\n");
+    goto cleanup;
+  }
+
+  capacity = 2;
+  ret = vector_reserve(&vec, capacity);
+  passed = ret == 0 &&
+           vec.size == 2 &&
+           vec.capacity == 8 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: reserve_smaller\n");
+  } else {
+    fprintf(stderr, "FAIL: reserve_smaller\n");
+    goto cleanup;
+  }
+
+  size_t overflow_capacity = SIZE_MAX / sizeof(*vec.data) + 1;
+  ret = vector_reserve(&vec, overflow_capacity);
+  passed = ret == -1 &&
+           vec.data == original_data &&
+           vec.size == 2 &&
+           vec.capacity == 8 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: reserve_overflow\n");
+  } else {
+    fprintf(stderr, "FAIL: reserve_overflow\n");
+    goto cleanup;
+  }
+
+  ret = vector_reserve(NULL, 4);
+  passed = ret == -1;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: reserve_null\n");
+  } else {
+    fprintf(stderr, "FAIL: reserve_null\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
+static bool test_vector_shrink_to_fit(void) {
+  bool all_passed = true;
+  int ret = vector_shrink_to_fit(NULL);
+  bool passed = ret == -1;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: shrink_null\n");
+  } else {
+    fprintf(stderr, "FAIL: shrink_null\n");
+  }
+
+  struct vector vec = {0};
+  ret = vector_shrink_to_fit(&vec);
+  passed = ret == 0 && vector_is_reset(&vec);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: shrink_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: shrink_empty\n");
+    goto cleanup;
+  }
+
+  if (vector_reserve(&vec, 8) != 0) {
+    fprintf(stderr, "FAIL: shrink_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  vec.data[0] = 10;
+  vec.data[1] = 20;
+  vec.size = 2;
+
+  ret = vector_shrink_to_fit(&vec);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           vec.size == 2 &&
+           vec.capacity == 2 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: shrink_normal\n");
+  } else {
+    fprintf(stderr, "FAIL: shrink_normal\n");
+    goto cleanup;
+  }
+
+  uintptr_t original_address = (uintptr_t)(void *)vec.data;
+  ret = vector_shrink_to_fit(&vec);
+  passed = ret == 0 &&
+           vec.data != NULL &&
+           (uintptr_t)(void *)vec.data == original_address &&
+           vec.size == 2 &&
+           vec.capacity == 2 &&
+           vec.data[0] == 10 &&
+           vec.data[1] == 20;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: shrink_same\n");
+  } else {
+    fprintf(stderr, "FAIL: shrink_same\n");
+    goto cleanup;
+  }
+
+  vec.size = 0;
+  ret = vector_shrink_to_fit(&vec);
+  passed = ret == 0 && vector_is_reset(&vec);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: shrink_zero\n");
+  } else {
+    fprintf(stderr, "FAIL: shrink_zero\n");
+    goto cleanup;
+  }
+
+cleanup:
+  vector_destroy(&vec);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_vector_init();
   passed &= test_vector_destroy();
+  passed &= test_vector_reserve();
+  passed &= test_vector_shrink_to_fit();
 
   if (!passed) {
     return EXIT_FAILURE;
