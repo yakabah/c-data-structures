@@ -9,12 +9,12 @@
 #define VECTOR_INITIAL_CAPACITY 4
 
 /* Lifecycle */
-int vector_init(struct vector *vec) {
-  if (vec == NULL) {
+int vector_init(struct vector *vec, size_t element_size) {
+  if (vec == NULL || element_size == 0) {
     return -1;
   }
 
-  *vec = (struct vector){0};
+  *vec = (struct vector){.element_size = element_size};
 
   return 0;
 }
@@ -55,7 +55,7 @@ bool vector_is_empty(const struct vector *vec) {
 
 /* Capacity management */
 int vector_reserve(struct vector *vec, size_t capacity) {
-  if (vec == NULL) {
+  if (vec == NULL || vec->element_size == 0) {
     return -1;
   }
 
@@ -63,11 +63,11 @@ int vector_reserve(struct vector *vec, size_t capacity) {
     return 0;
   }
 
-  if (capacity > SIZE_MAX / sizeof(*vec->data)) {
+  if (capacity > SIZE_MAX / vec->element_size) {
     return -1;
   }
 
-  int *new_data = realloc(vec->data, capacity * sizeof(*vec->data));
+  void *new_data = realloc(vec->data, capacity * vec->element_size);
 
   if (new_data == NULL) {
     return -1;
@@ -80,7 +80,7 @@ int vector_reserve(struct vector *vec, size_t capacity) {
 }
 
 int vector_shrink_to_fit(struct vector *vec) {
-  if (vec == NULL) {
+  if (vec == NULL || vec->element_size == 0) {
     return -1;
   }
 
@@ -89,11 +89,13 @@ int vector_shrink_to_fit(struct vector *vec) {
   }
 
   if (vec->size == 0) {
-    vector_destroy(vec);
+    free(vec->data);
+    vec->data = NULL;
+    vec->capacity = 0;
     return 0;
   }
 
-  int *new_data = realloc(vec->data, vec->size * sizeof(*vec->data));
+  void *new_data = realloc(vec->data, vec->size * vec->element_size);
 
   if (new_data == NULL) {
     return -1;
@@ -110,7 +112,7 @@ static int vector_ensure_space(struct vector *vec) {
     return 0;
   }
 
-  const size_t max_capacity = SIZE_MAX / sizeof(*vec->data);
+  const size_t max_capacity = SIZE_MAX / vec->element_size;
 
   if (vec->capacity == max_capacity) {
     return -1;
@@ -132,37 +134,40 @@ static int vector_ensure_space(struct vector *vec) {
 }
 
 /* Element access */
-int vector_get(const struct vector *vec, size_t index, int *out) {
-  if (vec == NULL || out == NULL) {
+int vector_get(const struct vector *vec, size_t index, void *out) {
+  if (vec == NULL ||
+      out == NULL ||
+      vec->element_size == 0 ||
+      index >= vec->size) {
     return -1;
   }
 
-  if (index >= vec->size) {
-    return -1;
-  }
+  size_t offset = index * vec->element_size;
+  const unsigned char *src = (const unsigned char *)vec->data + offset;
 
-  *out = vec->data[index];
+  memcpy(out, src, vec->element_size);
 
   return 0;
 }
 
-int vector_set(struct vector *vec, size_t index, int value) {
-  if (vec == NULL) {
+int vector_set(struct vector *vec, size_t index, const void *value) {
+  if (vec == NULL ||
+      value == NULL ||
+      vec->element_size == 0 ||
+      index >= vec->size) {
     return -1;
   }
 
-  if (index >= vec->size) {
-    return -1;
-  }
+  size_t offset = index * vec->element_size;
 
-  vec->data[index] = value;
+  memcpy((unsigned char *)vec->data + offset, value, vec->element_size);
 
   return 0;
 }
 
 /* Modifiers */
-int vector_push_back(struct vector *vec, int value) {
-  if (vec == NULL) {
+int vector_push_back(struct vector *vec, const void *value) {
+  if (vec == NULL || value == NULL || vec->element_size == 0) {
     return -1;
   }
 
@@ -170,33 +175,31 @@ int vector_push_back(struct vector *vec, int value) {
     return -1;
   }
 
-  vec->data[vec->size] = value;
+  size_t offset = vec->size * vec->element_size;
+
+  memcpy((unsigned char *)vec->data + offset, value, vec->element_size);
   vec->size++;
 
   return 0;
 }
 
-int vector_pop_back(struct vector *vec, int *out) {
-  if (vec == NULL || out == NULL) {
+int vector_pop_back(struct vector *vec, void *out) {
+  if (vec == NULL || out == NULL || vec->element_size == 0 || vec->size == 0) {
     return -1;
   }
 
-  if (vec->size == 0) {
-    return -1;
-  }
-
-  *out = vec->data[vec->size - 1];
+  size_t offset = (vec->size - 1) * vec->element_size;
+  memcpy(out, (const unsigned char *)vec->data + offset, vec->element_size);
   vec->size--;
 
   return 0;
 }
 
-int vector_insert(struct vector *vec, size_t index, int value) {
-  if (vec == NULL) {
-    return -1;
-  }
-
-  if (index > vec->size) {
+int vector_insert(struct vector *vec, size_t index, const void *value) {
+  if (vec == NULL ||
+      value == NULL ||
+      vec->element_size == 0 ||
+      index > vec->size) {
     return -1;
   }
 
@@ -204,29 +207,31 @@ int vector_insert(struct vector *vec, size_t index, int value) {
     return -1;
   }
 
+  unsigned char *data = vec->data;
+  size_t offset = index * vec->element_size;
+  size_t move_bytes = (vec->size - index) * vec->element_size;
+
   if (index < vec->size) {
-    memmove(vec->data + index + 1, vec->data + index,
-            (vec->size - index) * sizeof(*vec->data));
+    memmove(data + offset + vec->element_size, data + offset, move_bytes);
   }
 
-  vec->data[index] = value;
+  memcpy(data + offset, value, vec->element_size);
   vec->size++;
 
   return 0;
 }
 
 int vector_erase(struct vector *vec, size_t index) {
-  if (vec == NULL) {
+  if (vec == NULL || vec->element_size == 0 || index >= vec->size) {
     return -1;
   }
 
-  if (index >= vec->size) {
-    return -1;
-  }
+  unsigned char *data = vec->data;
+  size_t offset = index * vec->element_size;
+  size_t move_bytes = (vec->size - index - 1) * vec->element_size;
 
   if (index < vec->size - 1) {
-    memmove(vec->data + index, vec->data + index + 1,
-            (vec->size - index - 1) * sizeof(*vec->data));
+    memmove(data + offset, data + offset + vec->element_size, move_bytes);
   }
 
   vec->size--;
