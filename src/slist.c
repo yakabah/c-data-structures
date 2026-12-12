@@ -2,6 +2,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 
 struct slist_node {
@@ -45,4 +46,56 @@ size_t slist_size(const struct slist *list) {
 
 bool slist_is_empty(const struct slist *list) {
   return list == NULL || list->size == 0;
+}
+
+int slist_push_front(struct slist *list, int value) {
+  if (list == NULL || list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct slist_node *node = malloc(sizeof(*node));
+  if (node == NULL) {
+    return -1;
+  }
+
+  *node = (struct slist_node){
+      .value = value,
+      .next = list->head,
+  };
+
+  if (list->size == 0) {
+    list->tail = node;
+  }
+
+  list->head = node;
+  list->size++;
+
+  return 0;
+}
+
+int slist_push_back(struct slist *list, int value) {
+  if (list == NULL || list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct slist_node *node = malloc(sizeof(*node));
+  if (node == NULL) {
+    return -1;
+  }
+
+  *node = (struct slist_node){
+      .value = value,
+      .next = NULL,
+  };
+
+  if (list->size == 0) {
+    list->head = node;
+  } else {
+    list->tail->next = node;
+  }
+
+  list->tail = node;
+  list->size++;
+
+  return 0;
 }

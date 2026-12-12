@@ -20,4 +20,8 @@ void slist_destroy(struct slist *list);
 size_t slist_size(const struct slist *list);
 bool slist_is_empty(const struct slist *list);
 
+/* Modifiers */
+int slist_push_front(struct slist *list, int value);
+int slist_push_back(struct slist *list, int value);
+
 #endif
