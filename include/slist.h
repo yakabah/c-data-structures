@@ -23,6 +23,8 @@ bool slist_is_empty(const struct slist *list);
 /* Modifiers */
 int slist_push_front(struct slist *list, int value);
 int slist_push_back(struct slist *list, int value);
+int slist_pop_front(struct slist *list, int *out);
+void slist_clear(struct slist *list);
 
 /* Element access */
 int slist_front(const struct slist *list, int *out);

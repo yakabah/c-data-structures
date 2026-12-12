@@ -20,21 +20,7 @@ int slist_init(struct slist *list) {
   return 0;
 }
 
-void slist_destroy(struct slist *list) {
-  if (list == NULL) {
-    return;
-  }
-
-  struct slist_node *current = list->head;
-
-  while (current != NULL) {
-    struct slist_node *next = current->next;
-    free(current);
-    current = next;
-  }
-
-  *list = (struct slist){0};
-}
+void slist_destroy(struct slist *list) { slist_clear(list); }
 
 size_t slist_size(const struct slist *list) {
   if (list == NULL) {
@@ -98,6 +84,41 @@ int slist_push_back(struct slist *list, int value) {
   list->size++;
 
   return 0;
+}
+
+int slist_pop_front(struct slist *list, int *out) {
+  if (slist_is_empty(list) || out == NULL) {
+    return -1;
+  }
+
+  struct slist_node *old_head = list->head;
+  *out = old_head->value;
+  list->head = old_head->next;
+  list->size--;
+
+  if (list->head == NULL) {
+    list->tail = NULL;
+  }
+
+  free(old_head);
+
+  return 0;
+}
+
+void slist_clear(struct slist *list) {
+  if (list == NULL) {
+    return;
+  }
+
+  struct slist_node *current = list->head;
+
+  while (current != NULL) {
+    struct slist_node *next = current->next;
+    free(current);
+    current = next;
+  }
+
+  *list = (struct slist){0};
 }
 
 int slist_front(const struct slist *list, int *out) {

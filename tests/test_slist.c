@@ -36,6 +36,10 @@ static bool test_slist_init(void) {
 
 static bool test_slist_destroy(void) {
   bool all_passed = true;
+
+  slist_destroy(NULL);
+  printf("PASS: destroy_null\n");
+
   struct slist list;
   if (slist_init(&list) != 0) {
     fprintf(stderr, "FAIL: destroy_setup\n");
@@ -50,9 +54,6 @@ static bool test_slist_destroy(void) {
   } else {
     fprintf(stderr, "FAIL: destroy_empty\n");
   }
-
-  slist_destroy(NULL);
-  printf("PASS: destroy_null\n");
 
   return all_passed;
 }
@@ -393,6 +394,153 @@ cleanup:
   return all_passed;
 }
 
+static bool test_slist_pop_front(void) {
+  bool all_passed = true;
+
+  int out = 999;
+  int ret = slist_pop_front(NULL, &out);
+  bool passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_null_list\n");
+  }
+
+  struct slist list;
+
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: pop_front_empty_setup\n");
+    return false;
+  }
+
+  out = 999;
+  ret = slist_pop_front(&list, &out);
+  passed = ret == -1 && out == 999 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_empty\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: pop_front_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  ret = slist_pop_front(&list, NULL);
+  passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_null_out\n");
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_pop_front(&list, &out);
+  passed = ret == 0 &&
+           out == 10 &&
+           list.head != NULL &&
+           list.tail != NULL &&
+           list.head != list.tail &&
+           list.size == 2;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_3_to_2\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_3_to_2\n");
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_pop_front(&list, &out);
+  passed = ret == 0 &&
+           out == 20 &&
+           list.head != NULL &&
+           list.head == list.tail &&
+           list.size == 1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_2_to_1\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_2_to_1\n");
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_pop_front(&list, &out);
+  passed = ret == 0 && out == 30 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_last\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_last\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_clear(void) {
+  bool all_passed = true;
+
+  slist_clear(NULL);
+  printf("PASS: clear_null\n");
+
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: clear_setup\n");
+    return false;
+  }
+
+  slist_clear(&list);
+  bool passed = slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_empty\n");
+    return false;
+  }
+
+  if (slist_push_back(&list, 10) != 0 || slist_push_back(&list, 20) != 0) {
+    fprintf(stderr, "FAIL: clear_setup\n");
+    slist_destroy(&list);
+    return false;
+  }
+
+  slist_clear(&list);
+  passed = slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_nonempty\n");
+    return false;
+  }
+
+  int ret = slist_push_back(&list, 30);
+  passed =
+      ret == 0 && list.head != NULL && list.head == list.tail && list.size == 1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_reuse\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_reuse\n");
+  }
+
+  slist_destroy(&list);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_slist_init();
   passed &= test_slist_destroy();
@@ -404,6 +552,8 @@ int main(void) {
   passed &= test_slist_queries_nonempty();
   passed &= test_slist_front();
   passed &= test_slist_back();
+  passed &= test_slist_pop_front();
+  passed &= test_slist_clear();
 
   if (!passed) {
     return EXIT_FAILURE;
