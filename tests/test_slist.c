@@ -482,6 +482,23 @@ static bool test_slist_pop_front(void) {
     printf("PASS: pop_front_last\n");
   } else {
     fprintf(stderr, "FAIL: pop_front_last\n");
+    goto cleanup;
+  }
+
+  if (slist_push_front(&list, 20) != 0) {
+    fprintf(stderr, "FAIL: pop_front_reuse_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_pop_front(&list, &out);
+  passed = ret == 0 && out == 20 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_reuse\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_reuse\n");
   }
 
 cleanup:
