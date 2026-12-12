@@ -24,4 +24,8 @@ bool slist_is_empty(const struct slist *list);
 int slist_push_front(struct slist *list, int value);
 int slist_push_back(struct slist *list, int value);
 
+/* Element access */
+int slist_front(const struct slist *list, int *out);
+int slist_back(const struct slist *list, int *out);
+
 #endif

@@ -271,6 +271,128 @@ cleanup:
   return passed;
 }
 
+static bool test_slist_front(void) {
+  bool all_passed = true;
+  struct slist list;
+
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: front_setup\n");
+    return false;
+  }
+
+  int out = 999;
+  int ret = slist_front(&list, &out);
+  bool passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: front_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: front_empty\n");
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: front_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_front(NULL, &out);
+  passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: front_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: front_null_list\n");
+  }
+
+  ret = slist_front(&list, NULL);
+  passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: front_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: front_null_out\n");
+  }
+
+  out = 999;
+  ret = slist_front(&list, &out);
+  passed = ret == 0 && out == 10;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: front_valid\n");
+  } else {
+    fprintf(stderr, "FAIL: front_valid\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_back(void) {
+  bool all_passed = true;
+  struct slist list;
+
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: back_setup\n");
+    return false;
+  }
+
+  int out = 999;
+  int ret = slist_back(&list, &out);
+  bool passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: back_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: back_empty\n");
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: back_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_back(NULL, &out);
+  passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: back_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: back_null_list\n");
+  }
+
+  ret = slist_back(&list, NULL);
+  passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: back_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: back_null_out\n");
+  }
+
+  out = 999;
+  ret = slist_back(&list, &out);
+  passed = ret == 0 && out == 30;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: back_valid\n");
+  } else {
+    fprintf(stderr, "FAIL: back_valid\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_slist_init();
   passed &= test_slist_destroy();
@@ -280,6 +402,8 @@ int main(void) {
   passed &= test_slist_push_back();
   passed &= test_slist_destroy_nonempty();
   passed &= test_slist_queries_nonempty();
+  passed &= test_slist_front();
+  passed &= test_slist_back();
 
   if (!passed) {
     return EXIT_FAILURE;

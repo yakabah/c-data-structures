@@ -99,3 +99,23 @@ int slist_push_back(struct slist *list, int value) {
 
   return 0;
 }
+
+int slist_front(const struct slist *list, int *out) {
+  if (slist_is_empty(list) || out == NULL) {
+    return -1;
+  }
+
+  *out = list->head->value;
+
+  return 0;
+}
+
+int slist_back(const struct slist *list, int *out) {
+  if (slist_is_empty(list) || out == NULL) {
+    return -1;
+  }
+
+  *out = list->tail->value;
+
+  return 0;
+}
