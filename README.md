@@ -1,0 +1,36 @@
+# C Data Structures
+
+## 1. Overview
+
+A collection of data structures implemented in C11.
+
+## 2. Data Structures
+
+| Data Structure | Element Type | Documentation |
+| --- | --- | --- |
+| Vector | Generic | [Header](include/vector.h) |
+| Singly Linked List | `int` | [Design](docs/slist.md), [Header](include/slist.h) |
+
+## 3. Build and Test
+
+A C11-compatible compiler and GNU Make are required.
+
+Run the following command from the project root directory:
+```sh
+make
+```
+
+Run the test suite:
+```sh
+make test
+```
+
+Run the test suite with AddressSanitizer and UndefinedBehaviorSanitizer enabled:
+```sh
+ASAN_OPTIONS=detect_leaks=1 make SANITIZE=1 test
+```
+
+To remove build artifacts, run:
+```sh
+make clean
+```
