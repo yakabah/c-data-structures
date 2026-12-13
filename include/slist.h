@@ -1,3 +1,8 @@
+/**
+ * @file slist.h
+ * @brief Singly linked list interface.
+ */
+
 #ifndef SLIST_H
 #define SLIST_H
 
@@ -6,28 +11,120 @@
 
 struct slist_node;
 
+/**
+ * @brief A singly linked list that stores values of type int.
+ *
+ * - The list owns all its nodes.
+ * - Copying the list structure must not be used to create another owner.
+ * - The caller must not modify the members directly.
+ * - Unless otherwise specified, the caller must use an initialized list.
+ * - Non-NULL output parameters must point to valid, writable objects that do
+ *   not overlap the list structure or its nodes.
+ * - The list does not provide internal synchronization. The caller must
+ *   synchronize concurrent accesses when necessary.
+ */
 struct slist {
-  struct slist_node *head;
-  struct slist_node *tail;
-  size_t size;
+  struct slist_node *head; /**< Pointer to the first node. */
+  struct slist_node *tail; /**< Pointer to the last node. */
+  size_t size;             /**< Number of stored elements. */
 };
 
 /* Lifecycle */
+/**
+ * @brief Initializes a list to an empty state.
+ *
+ * @retval 0 Success.
+ * @retval -1 list is NULL.
+ *
+ * @pre If list is non-NULL, it must point to a valid, writable list object that
+ *      does not already own any nodes.
+ * @note This function does not allocate memory.
+ */
 int slist_init(struct slist *list);
+
+/**
+ * @brief Releases all nodes and resets the list to an empty state.
+ *
+ * @note Passing NULL has no effect.
+ * @note This function may be called repeatedly.
+ * @note The list can be reused without reinitialization.
+ */
 void slist_destroy(struct slist *list);
 
 /* State */
+/**
+ * @brief Returns the number of elements, or zero if list is NULL.
+ */
 size_t slist_size(const struct slist *list);
+
+/**
+ * @brief Returns true if the list is empty or list is NULL.
+ */
 bool slist_is_empty(const struct slist *list);
 
 /* Modifiers */
+/**
+ * @brief Inserts a value at the front of the list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, the element count would overflow, or memory
+ *            allocation fails.
+ *
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ */
 int slist_push_front(struct slist *list, int value);
+
+/**
+ * @brief Inserts a value at the back of the list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, the element count would overflow, or memory
+ *            allocation fails.
+ *
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ */
 int slist_push_back(struct slist *list, int value);
+
+/**
+ * @brief Removes the first element and stores its value in *out.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or the list is empty.
+ *
+ * @post On failure, the list remains unchanged if list is non-NULL, and the
+ *       output object remains unchanged if out is non-NULL.
+ */
 int slist_pop_front(struct slist *list, int *out);
+
+/**
+ * @brief Releases all nodes and resets the list to an empty state.
+ *
+ * @note Passing NULL has no effect.
+ * @note The list can be reused without reinitialization.
+ */
 void slist_clear(struct slist *list);
 
 /* Element access */
+/**
+ * @brief Stores the value of the first element in *out without modifying the
+ *        list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or the list is empty.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ */
 int slist_front(const struct slist *list, int *out);
+
+/**
+ * @brief Stores the value of the last element in *out without modifying the
+ *        list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or the list is empty.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ */
 int slist_back(const struct slist *list, int *out);
 
 #endif
