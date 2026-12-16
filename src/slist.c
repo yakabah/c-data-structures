@@ -335,3 +335,32 @@ int slist_node_set(struct slist_node *node, int value) {
 
   return 0;
 }
+
+/* Search and callback-based traversal */
+struct slist_node *slist_find(struct slist *list, int value) {
+  if (slist_is_empty(list)) {
+    return NULL;
+  }
+
+  for (struct slist_node *current = list->head; current != NULL;
+       current = current->next) {
+    if (current->value == value) {
+      return current;
+    }
+  }
+
+  return NULL;
+}
+
+int slist_foreach(const struct slist *list, slist_visit_fn visit, void *ctx) {
+  if (list == NULL || visit == NULL) {
+    return -1;
+  }
+
+  for (const struct slist_node *current = list->head; current != NULL;
+       current = current->next) {
+    visit(current->value, ctx);
+  }
+
+  return 0;
+}

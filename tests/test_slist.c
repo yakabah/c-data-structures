@@ -1819,6 +1819,277 @@ cleanup:
   return all_passed;
 }
 
+/* Search and callback-based traversal */
+static bool test_slist_find(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: find_setup\n");
+    return false;
+  }
+
+  int value = 99;
+
+  struct slist_node *node = slist_find(NULL, value);
+  bool passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: find_null_list\n");
+    goto cleanup;
+  }
+
+  value = 99;
+
+  node = slist_find(&list, value);
+  passed = node == NULL && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: find_empty\n");
+    goto cleanup;
+  }
+
+  const int expected[] = {10, 20, 30, 20, 50};
+  const size_t count = sizeof(expected) / sizeof(expected[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (slist_push_back(&list, expected[i]) != 0) {
+      fprintf(stderr, "FAIL: find_setup\n");
+      all_passed = false;
+      goto cleanup;
+    }
+  }
+
+  value = 10;
+  node = slist_find(&list, value);
+  passed = node != NULL && node == list.head;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_first\n");
+  } else {
+    fprintf(stderr, "FAIL: find_first\n");
+    goto cleanup;
+  }
+
+  value = 30;
+  node = slist_find(&list, value);
+  passed = node != NULL && node == slist_node_at(&list, 2);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: find_middle\n");
+    goto cleanup;
+  }
+
+  value = 50;
+  node = slist_find(&list, value);
+  passed = node != NULL && node == list.tail;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_last\n");
+  } else {
+    fprintf(stderr, "FAIL: find_last\n");
+    goto cleanup;
+  }
+
+  value = 99;
+  node = slist_find(&list, value);
+  passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_not_found\n");
+  } else {
+    fprintf(stderr, "FAIL: find_not_found\n");
+    goto cleanup;
+  }
+
+  value = 20;
+  struct slist_node *old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+  struct slist_node *first_match = slist_node_at(&list, 1);
+  if (first_match == NULL) {
+    fprintf(stderr, "FAIL: find_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  node = slist_find(&list, value);
+  passed = node != NULL &&
+           node == first_match &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_duplicate\n");
+  } else {
+    fprintf(stderr, "FAIL: find_duplicate\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+struct foreach_test_context {
+  int values[3];
+  size_t count;
+  bool overflow;
+};
+
+static void record_value(int value, void *ctx) {
+  struct foreach_test_context *context = ctx;
+  const size_t capacity = sizeof(context->values) / sizeof(context->values[0]);
+  if (context->count >= capacity) {
+    context->overflow = true;
+    return;
+  }
+
+  context->values[context->count] = value;
+  context->count++;
+}
+
+static size_t null_ctx_calls;
+static bool null_ctx_ok;
+
+static void record_null_context(int value, void *ctx) {
+  (void)value;
+
+  null_ctx_calls++;
+  null_ctx_ok &= ctx == NULL;
+}
+
+static bool test_slist_foreach(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: foreach_setup\n");
+    return false;
+  }
+
+  struct foreach_test_context context = {0};
+
+  int ret = slist_foreach(NULL, record_value, &context);
+  bool passed = ret == -1 && context.count == 0 && !context.overflow;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: foreach_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: foreach_null_list\n");
+    goto cleanup;
+  }
+
+  ret = slist_foreach(&list, record_value, &context);
+  passed = ret == 0 && context.count == 0 && !context.overflow;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: foreach_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: foreach_empty\n");
+    goto cleanup;
+  }
+
+  ret = slist_foreach(&list, NULL, &context);
+  passed = ret == -1 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: foreach_empty_null_visit\n");
+  } else {
+    fprintf(stderr, "FAIL: foreach_empty_null_visit\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 10) != 0) {
+    fprintf(stderr, "FAIL: foreach_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  const int expected_single[] = {10};
+  struct slist_node *old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+
+  ret = slist_foreach(&list, NULL, &context);
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected_single, 1);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: foreach_null_visit\n");
+  } else {
+    fprintf(stderr, "FAIL: foreach_null_visit\n");
+    goto cleanup;
+  }
+
+  context = (struct foreach_test_context){0};
+  ret = slist_foreach(&list, record_value, &context);
+  passed = ret == 0 &&
+           context.count == 1 &&
+           !context.overflow &&
+           context.values[0] == 10;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: foreach_single\n");
+  } else {
+    fprintf(stderr, "FAIL: foreach_single\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 20) != 0 || slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: foreach_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  const int expected[] = {10, 20, 30};
+  const size_t count = sizeof(expected) / sizeof(expected[0]);
+
+  old_head = list.head;
+  old_tail = list.tail;
+
+  context = (struct foreach_test_context){0};
+  ret = slist_foreach(&list, record_value, &context);
+  passed = ret == 0 &&
+           context.count == count &&
+           !context.overflow &&
+           context.values[0] == expected[0] &&
+           context.values[1] == expected[1] &&
+           context.values[2] == expected[2] &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: foreach_multiple\n");
+  } else {
+    fprintf(stderr, "FAIL: foreach_multiple\n");
+    goto cleanup;
+  }
+
+  null_ctx_calls = 0;
+  null_ctx_ok = true;
+
+  ret = slist_foreach(&list, record_null_context, NULL);
+  passed = ret == 0 && null_ctx_calls == count && null_ctx_ok;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: foreach_null_ctx\n");
+  } else {
+    fprintf(stderr, "FAIL: foreach_null_ctx\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_slist_init();
   passed &= test_slist_destroy();
@@ -1849,6 +2120,9 @@ int main(void) {
   passed &= test_slist_node_at();
   passed &= test_slist_node_get();
   passed &= test_slist_node_set();
+
+  passed &= test_slist_find();
+  passed &= test_slist_foreach();
 
   if (!passed) {
     return EXIT_FAILURE;

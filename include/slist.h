@@ -278,4 +278,48 @@ int slist_node_get(const struct slist_node *node, int *out);
  */
 int slist_node_set(struct slist_node *node, int value);
 
+/* Search and callback-based traversal */
+
+/**
+ * @brief Callback function type for list traversal.
+ *
+ * @param value The current element value.
+ * @param ctx The context specified by the caller.
+ */
+typedef void (*slist_visit_fn)(int value, void *ctx);
+
+/**
+ * @brief Finds the first node containing the specified value.
+ *
+ * @return A pointer to the first matching node, or NULL if list is NULL or no
+ *         matching node is found.
+ *
+ * @post The list remains unchanged if list is non-NULL.
+ *
+ * @note This function does not allocate memory.
+ */
+struct slist_node *slist_find(struct slist *list, int value);
+
+/**
+ * @brief Calls the callback function for each element.
+ *
+ * The callback is invoked once per element, from head to tail.
+ *
+ * @param list The list to traverse.
+ * @param visit The callback function to invoke.
+ * @param ctx The context passed to the callback.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL or visit is NULL.
+ *
+ * @pre The callback must not modify the list or list elements during traversal.
+ *
+ * @post The list remains unchanged if list is non-NULL.
+ *
+ * @note ctx may be NULL.
+ * @note For an empty list with a valid callback, this function returns 0
+ *       without invoking the callback.
+ */
+int slist_foreach(const struct slist *list, slist_visit_fn visit, void *ctx);
+
 #endif
