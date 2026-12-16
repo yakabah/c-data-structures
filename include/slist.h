@@ -22,6 +22,7 @@ struct slist_node;
  *   not overlap the list structure or its nodes.
  * - The list does not provide internal synchronization. The caller must
  *   synchronize concurrent accesses when necessary.
+ * - All element indices are zero-based.
  */
 struct slist {
   struct slist_node *head; /**< Pointer to the first node. */
@@ -126,5 +127,26 @@ int slist_front(const struct slist *list, int *out);
  * @post On failure, the output object remains unchanged if out is non-NULL.
  */
 int slist_back(const struct slist *list, int *out);
+
+/**
+ * @brief Stores the value at the specified index in *out without modifying the
+ *        list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or index is out of range.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ */
+int slist_get(const struct slist *list, size_t index, int *out);
+
+/**
+ * @brief Replaces the value at the specified index.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL or index is out of range.
+ *
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ */
+int slist_set(struct slist *list, size_t index, int value);
 
 #endif
