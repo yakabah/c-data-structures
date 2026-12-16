@@ -98,6 +98,45 @@ int slist_push_back(struct slist *list, int value);
 int slist_pop_front(struct slist *list, int *out);
 
 /**
+ * @brief Removes the last element and stores its value in *out.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, the list is empty, or out is NULL.
+ *
+ * @post On success, the list size is decreased by one.
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ */
+int slist_pop_back(struct slist *list, int *out);
+
+/**
+ * @brief Inserts a value at the specified index.
+ *
+ * An index equal to the list size appends the value.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, index is greater than the list size,
+ *            the list size would overflow, or memory allocation fails.
+ *
+ * @post On success, the list size is increased by one.
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ */
+int slist_insert(struct slist *list, size_t index, int value);
+
+/**
+ * @brief Removes the element at the specified index and stores its value in
+ *        *out.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or index is out of range.
+ *
+ * @post On success, the list size is decreased by one.
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ */
+int slist_erase(struct slist *list, size_t index, int *out);
+
+/**
  * @brief Releases all nodes and resets the list to an empty state.
  *
  * @note Passing NULL has no effect.

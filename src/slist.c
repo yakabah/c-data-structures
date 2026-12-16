@@ -122,6 +122,71 @@ int slist_pop_front(struct slist *list, int *out) {
   return 0;
 }
 
+int slist_pop_back(struct slist *list, int *out) {
+  if (out == NULL || slist_is_empty(list)) {
+    return -1;
+  }
+
+  size_t index = list->size - 1;
+
+  return slist_erase(list, index, out);
+}
+
+int slist_insert(struct slist *list, size_t index, int value) {
+  if (list == NULL || index > list->size || list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  if (index == 0) {
+    return slist_push_front(list, value);
+  }
+
+  if (index == list->size) {
+    return slist_push_back(list, value);
+  }
+
+  struct slist_node *prev = find_node_at(list, index - 1);
+  struct slist_node *node = malloc(sizeof(*node));
+
+  if (node == NULL) {
+    return -1;
+  }
+
+  *node = (struct slist_node){
+      .value = value,
+      .next = prev->next,
+  };
+  prev->next = node;
+  list->size++;
+
+  return 0;
+}
+
+int slist_erase(struct slist *list, size_t index, int *out) {
+  if (list == NULL || out == NULL || index >= list->size) {
+    return -1;
+  }
+
+  if (index == 0) {
+    return slist_pop_front(list, out);
+  }
+
+  struct slist_node *prev = find_node_at(list, index - 1);
+  struct slist_node *node = prev->next;
+
+  *out = node->value;
+  prev->next = node->next;
+
+  if (node == list->tail) {
+    list->tail = prev;
+  }
+
+  free(node);
+  list->size--;
+
+  return 0;
+}
+
 void slist_clear(struct slist *list) {
   if (list == NULL) {
     return;

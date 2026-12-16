@@ -11,6 +11,26 @@ static bool slist_is_in_empty_state(const struct slist *list) {
   return list->head == NULL && list->tail == NULL && list->size == 0;
 }
 
+static bool slist_values_equal(const struct slist *list, const int *expected,
+                               size_t count) {
+  if (list == NULL || (expected == NULL && count != 0) || list->size != count) {
+    return false;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    int out;
+    if (slist_get(list, i, &out) != 0) {
+      return false;
+    }
+
+    if (out != expected[i]) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 /* Lifecycle */
 static bool test_slist_init(void) {
   bool all_passed = true;
@@ -382,6 +402,378 @@ static bool test_slist_pop_front(void) {
     printf("PASS: pop_front_reuse\n");
   } else {
     fprintf(stderr, "FAIL: pop_front_reuse\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_pop_back(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: pop_back_setup\n");
+    return false;
+  }
+
+  int out = 999;
+  int ret = slist_pop_back(NULL, &out);
+  bool passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_null_list\n");
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_pop_back(&list, &out);
+  passed = ret == -1 && out == 999 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_empty\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: pop_back_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct slist_node *old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+  const int expected[] = {10, 20, 30};
+
+  ret = slist_pop_back(&list, NULL);
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected, 3);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_null_out\n");
+    goto cleanup;
+  }
+
+  out = 999;
+  int back_value = 999;
+
+  const int expected_3_to_2[] = {10, 20};
+  ret = slist_pop_back(&list, &out);
+  passed = ret == 0 &&
+           out == 30 &&
+           list.head == old_head &&
+           list.tail != NULL &&
+           slist_values_equal(&list, expected_3_to_2, 2) &&
+           slist_back(&list, &back_value) == 0 &&
+           back_value == 20;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_3_to_2\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_3_to_2\n");
+    goto cleanup;
+  }
+
+  out = 999;
+  const int expected_2_to_1[] = {10};
+
+  ret = slist_pop_back(&list, &out);
+  passed = ret == 0 &&
+           out == 20 &&
+           list.head == old_head &&
+           list.head == list.tail &&
+           slist_values_equal(&list, expected_2_to_1, 1);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_2_to_1\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_2_to_1\n");
+    goto cleanup;
+  }
+
+  out = 999;
+  ret = slist_pop_back(&list, &out);
+  passed = ret == 0 && out == 10 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_last\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_last\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_insert(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: insert_setup\n");
+    return false;
+  }
+
+  size_t index = 0;
+  int value = 99;
+  int ret = slist_insert(NULL, index, value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_null_list\n");
+  }
+
+  index = 0;
+  value = 20;
+  const int expected_empty[] = {20};
+  ret = slist_insert(&list, index, value);
+  passed = ret == 0 &&
+           list.head != NULL &&
+           list.head == list.tail &&
+           slist_values_equal(&list, expected_empty, 1);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_empty\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  value = 10;
+  const int expected_front[] = {10, 20};
+  struct slist_node *old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+  ret = slist_insert(&list, index, value);
+  passed = ret == 0 &&
+           list.head != old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected_front, 2);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_front\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_front\n");
+    goto cleanup;
+  }
+
+  index = 1;
+  value = 15;
+  const int expected_middle[] = {10, 15, 20};
+  old_head = list.head;
+  old_tail = list.tail;
+  ret = slist_insert(&list, index, value);
+  passed = ret == 0 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected_middle, 3);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_middle\n");
+    goto cleanup;
+  }
+
+  index = 3;
+  value = 30;
+  const int expected_back[] = {10, 15, 20, 30};
+  old_head = list.head;
+  old_tail = list.tail;
+  ret = slist_insert(&list, index, value);
+  passed = ret == 0 &&
+           list.head == old_head &&
+           list.tail != NULL &&
+           list.tail != old_tail &&
+           slist_values_equal(&list, expected_back, 4);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_back\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_back\n");
+    goto cleanup;
+  }
+
+  index = 5;
+  value = 99;
+  old_head = list.head;
+  old_tail = list.tail;
+  ret = slist_insert(&list, index, value);
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected_back, 4);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: insert_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_out_of_range\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_erase(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: erase_setup\n");
+    return false;
+  }
+
+  size_t index = 0;
+  int out = 999;
+  int ret = slist_erase(NULL, index, &out);
+  bool passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_null_list\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  out = 999;
+  ret = slist_erase(&list, index, &out);
+  passed = ret == -1 && out == 999 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_empty\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0 ||
+      slist_push_back(&list, 40) != 0) {
+    fprintf(stderr, "FAIL: erase_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 1;
+  const int expected[] = {10, 20, 30, 40};
+  struct slist_node *old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+
+  ret = slist_erase(&list, index, NULL);
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected, 4);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_null_out\n");
+    goto cleanup;
+  }
+
+  index = 4;
+  out = 999;
+  old_head = list.head;
+  old_tail = list.tail;
+
+  ret = slist_erase(&list, index, &out);
+  passed = ret == -1 &&
+           out == 999 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected, 4);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_out_of_range\n");
+    goto cleanup;
+  }
+
+  index = 1;
+  out = 999;
+  old_head = list.head;
+  old_tail = list.tail;
+  const int expected_middle[] = {10, 30, 40};
+  ret = slist_erase(&list, index, &out);
+  passed = ret == 0 &&
+           out == 20 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected_middle, 3);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_middle\n");
+    goto cleanup;
+  }
+
+  index = 2;
+  out = 999;
+  old_head = list.head;
+  const int expected_back[] = {10, 30};
+  int back_value = 999;
+
+  ret = slist_erase(&list, index, &out);
+  passed = ret == 0 &&
+           out == 40 &&
+           list.head == old_head &&
+           list.tail != NULL &&
+           slist_values_equal(&list, expected_back, 2) &&
+           slist_back(&list, &back_value) == 0 &&
+           back_value == 30;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_back\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_back\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  out = 999;
+  old_tail = list.tail;
+  const int expected_front[] = {30};
+
+  ret = slist_erase(&list, index, &out);
+  passed = ret == 0 &&
+           out == 10 &&
+           list.head == old_tail &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected_front, 1);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_front\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_front\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  out = 999;
+  ret = slist_erase(&list, index, &out);
+  passed = ret == 0 && out == 30 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: erase_last\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_last\n");
   }
 
 cleanup:
@@ -804,6 +1196,9 @@ int main(void) {
   passed &= test_slist_push_front();
   passed &= test_slist_push_back();
   passed &= test_slist_pop_front();
+  passed &= test_slist_pop_back();
+  passed &= test_slist_insert();
+  passed &= test_slist_erase();
   passed &= test_slist_clear();
 
   passed &= test_slist_front();
