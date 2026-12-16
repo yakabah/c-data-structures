@@ -8,7 +8,7 @@ A collection of data structures implemented in C11.
 
 | Data Structure | Element Type | Documentation |
 | --- | --- | --- |
-| Vector | Generic | [Header](include/vector.h) |
+| Vector | Generic | [Design](docs/vector.md), [Header](include/vector.h) |
 | Singly Linked List | `int` | [Design](docs/slist.md), [Header](include/slist.h) |
 
 ## 3. Build and Test
