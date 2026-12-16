@@ -23,6 +23,12 @@ struct slist_node;
  * - The list does not provide internal synchronization. The caller must
  *   synchronize concurrent accesses when necessary.
  * - All element indices are zero-based.
+ * - Node pointers returned by this API are non-owning references.
+ * - The caller must not free nodes directly.
+ * - Inserting elements does not invalidate existing node pointers.
+ * - Removing an element invalidates pointers to the removed node.
+ * - Clearing or destroying the list invalidates all node pointers.
+ * - Non-NULL node arguments must point to live nodes owned by a list.
  */
 struct slist {
   struct slist_node *head; /**< Pointer to the first node. */
@@ -187,5 +193,60 @@ int slist_get(const struct slist *list, size_t index, int *out);
  * @post On failure, the list remains unchanged if list is non-NULL.
  */
 int slist_set(struct slist *list, size_t index, int value);
+
+/* Traversal and node access */
+/**
+ * @brief Returns a pointer to the first node.
+ *
+ * @return A pointer to the first node, or NULL if list is NULL or the list is
+ *         empty.
+ */
+struct slist_node *slist_begin(struct slist *list);
+
+/**
+ * @brief Returns the end marker for list traversal.
+ *
+ * @return Always NULL.
+ *
+ * @note The list argument may be NULL.
+ * @note The end marker does not represent a valid node.
+ */
+struct slist_node *slist_end(const struct slist *list);
+
+/**
+ * @brief Returns a pointer to the next node.
+ *
+ * @return A pointer to the next node, or NULL if node is NULL or has no
+ *         successor.
+ */
+struct slist_node *slist_next(struct slist_node *node);
+
+/**
+ * @brief Returns a pointer to the node at the specified index.
+ *
+ * @return A pointer to the specified node, or NULL if list is NULL or index is
+ *         out of range.
+ */
+struct slist_node *slist_node_at(struct slist *list, size_t index);
+
+/**
+ * @brief Stores the value of the specified node in *out.
+ *
+ * @retval 0 Success.
+ * @retval -1 If node is NULL or out is NULL.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ */
+int slist_node_get(const struct slist_node *node, int *out);
+
+/**
+ * @brief Replaces the value of the specified node.
+ *
+ * @retval 0 Success.
+ * @retval -1 If node is NULL.
+ *
+ * @post The list structure and element count remain unchanged.
+ */
+int slist_node_set(struct slist_node *node, int value);
 
 #endif

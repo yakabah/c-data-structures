@@ -251,3 +251,41 @@ int slist_set(struct slist *list, size_t index, int value) {
 
   return 0;
 }
+
+/* Traversal and node access */
+struct slist_node *slist_begin(struct slist *list) {
+  return list == NULL ? NULL : list->head;
+}
+
+struct slist_node *slist_end(const struct slist *list) {
+  (void)list;
+  return NULL;
+}
+
+struct slist_node *slist_next(struct slist_node *node) {
+  return node == NULL ? NULL : node->next;
+}
+
+struct slist_node *slist_node_at(struct slist *list, size_t index) {
+  return find_node_at(list, index);
+}
+
+int slist_node_get(const struct slist_node *node, int *out) {
+  if (node == NULL || out == NULL) {
+    return -1;
+  }
+
+  *out = node->value;
+
+  return 0;
+}
+
+int slist_node_set(struct slist_node *node, int value) {
+  if (node == NULL) {
+    return -1;
+  }
+
+  node->value = value;
+
+  return 0;
+}

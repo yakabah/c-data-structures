@@ -11,24 +11,28 @@ static bool slist_is_in_empty_state(const struct slist *list) {
   return list->head == NULL && list->tail == NULL && list->size == 0;
 }
 
-static bool slist_values_equal(const struct slist *list, const int *expected,
+static bool slist_values_equal(struct slist *list, const int *expected,
                                size_t count) {
   if (list == NULL || (expected == NULL && count != 0) || list->size != count) {
     return false;
   }
 
+  struct slist_node *current = slist_begin(list);
+
   for (size_t i = 0; i < count; i++) {
     int out;
-    if (slist_get(list, i, &out) != 0) {
+    if (slist_node_get(current, &out) != 0) {
       return false;
     }
 
     if (out != expected[i]) {
       return false;
     }
+
+    current = slist_next(current);
   }
 
-  return true;
+  return current == slist_end(list);
 }
 
 /* Lifecycle */
@@ -1184,6 +1188,348 @@ cleanup:
   return all_passed;
 }
 
+/* Traversal and node access */
+static bool test_slist_begin(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: begin_setup\n");
+    return false;
+  }
+
+  struct slist_node *node = slist_begin(NULL);
+  bool passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: begin_null\n");
+  } else {
+    fprintf(stderr, "FAIL: begin_null\n");
+  }
+
+  node = slist_begin(&list);
+  passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: begin_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: begin_empty\n");
+  }
+
+  if (slist_push_back(&list, 20) != 0 || slist_push_front(&list, 10) != 0) {
+    fprintf(stderr, "FAIL: begin_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  node = slist_begin(&list);
+  passed = node != NULL && node == list.head;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: begin_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: begin_nonempty\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_end(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: end_setup\n");
+    return false;
+  }
+
+  struct slist_node *node = slist_end(NULL);
+  bool passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: end_null\n");
+  } else {
+    fprintf(stderr, "FAIL: end_null\n");
+  }
+
+  node = slist_end(&list);
+  passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: end_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: end_empty\n");
+  }
+
+  if (slist_push_back(&list, 20) != 0 || slist_push_front(&list, 10) != 0) {
+    fprintf(stderr, "FAIL: end_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  node = slist_end(&list);
+  passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: end_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: end_nonempty\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_next(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: next_setup\n");
+    return false;
+  }
+
+  if (slist_push_back(&list, 20) != 0 || slist_push_front(&list, 10) != 0) {
+    fprintf(stderr, "FAIL: next_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct slist_node *node = slist_next(NULL);
+  bool passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: next_null\n");
+  } else {
+    fprintf(stderr, "FAIL: next_null\n");
+  }
+
+  node = slist_next(list.head);
+  passed = node != NULL && node == list.tail;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: next_successor\n");
+  } else {
+    fprintf(stderr, "FAIL: next_successor\n");
+  }
+
+  node = slist_next(list.tail);
+  passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: next_tail\n");
+  } else {
+    fprintf(stderr, "FAIL: next_tail\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_node_at(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: node_at_setup\n");
+    return false;
+  }
+
+  size_t index = 0;
+  struct slist_node *node = slist_node_at(NULL, index);
+  bool passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_at_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: node_at_null_list\n");
+    goto cleanup;
+  }
+
+  index = 0;
+  node = slist_node_at(&list, index);
+  passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_at_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: node_at_empty\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: node_at_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  index = 0;
+  node = slist_node_at(&list, index);
+  passed = node != NULL && node == list.head;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_at_first\n");
+  } else {
+    fprintf(stderr, "FAIL: node_at_first\n");
+    goto cleanup;
+  }
+
+  index = 1;
+  node = slist_node_at(&list, index);
+  passed = node != NULL && node == slist_next(list.head);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_at_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: node_at_middle\n");
+    goto cleanup;
+  }
+
+  index = 2;
+  node = slist_node_at(&list, index);
+  passed = node != NULL && node == list.tail;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_at_last\n");
+  } else {
+    fprintf(stderr, "FAIL: node_at_last\n");
+    goto cleanup;
+  }
+
+  index = 3;
+  node = slist_node_at(&list, index);
+  passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_at_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: node_at_out_of_range\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_node_get(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: node_get_setup\n");
+    return false;
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: node_get_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  const struct slist_node *node = slist_node_at(&list, 1);
+  if (node == NULL) {
+    fprintf(stderr, "FAIL: node_get_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  int out = 999;
+  int ret = slist_node_get(NULL, &out);
+  bool passed = ret == -1 && out == 999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_get_null_node\n");
+  } else {
+    fprintf(stderr, "FAIL: node_get_null_node\n");
+  }
+
+  ret = slist_node_get(list.head, NULL);
+  passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_get_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: node_get_null_out\n");
+  }
+
+  out = 999;
+  ret = slist_node_get(node, &out);
+  passed = ret == 0 && out == 20;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_get_valid\n");
+  } else {
+    fprintf(stderr, "FAIL: node_get_valid\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_node_set(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: node_set_setup\n");
+    return false;
+  }
+
+  if (slist_push_back(&list, 20) != 0 ||
+      slist_push_front(&list, 10) != 0 ||
+      slist_push_back(&list, 30) != 0) {
+    fprintf(stderr, "FAIL: node_set_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct slist_node *node = slist_node_at(&list, 1);
+  if (node == NULL) {
+    fprintf(stderr, "FAIL: node_set_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  int value = 99;
+  int ret = slist_node_set(NULL, value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_set_null_node\n");
+  } else {
+    fprintf(stderr, "FAIL: node_set_null_node\n");
+  }
+
+  value = 99;
+  struct slist_node *old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+  struct slist_node *old_next = slist_next(node);
+  size_t old_size = list.size;
+  const int expected[] = {10, 99, 30};
+
+  ret = slist_node_set(node, value);
+  passed = ret == 0 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           list.size == old_size &&
+           slist_next(list.head) == node &&
+           slist_next(node) == old_next &&
+           slist_values_equal(&list, expected, 3);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_set_valid\n");
+  } else {
+    fprintf(stderr, "FAIL: node_set_valid\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_slist_init();
   passed &= test_slist_destroy();
@@ -1205,6 +1551,13 @@ int main(void) {
   passed &= test_slist_back();
   passed &= test_slist_get();
   passed &= test_slist_set();
+
+  passed &= test_slist_begin();
+  passed &= test_slist_end();
+  passed &= test_slist_next();
+  passed &= test_slist_node_at();
+  passed &= test_slist_node_get();
+  passed &= test_slist_node_set();
 
   if (!passed) {
     return EXIT_FAILURE;
