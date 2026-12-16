@@ -187,6 +187,52 @@ int slist_erase(struct slist *list, size_t index, int *out) {
   return 0;
 }
 
+int slist_insert_after(struct slist *list, struct slist_node *node, int value) {
+  if (list == NULL || node == NULL || list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct slist_node *new_node = malloc(sizeof(*new_node));
+  if (new_node == NULL) {
+    return -1;
+  }
+
+  *new_node = (struct slist_node){
+      .value = value,
+      .next = node->next,
+  };
+
+  node->next = new_node;
+
+  if (node == list->tail) {
+    list->tail = new_node;
+  }
+
+  list->size++;
+
+  return 0;
+}
+
+int slist_erase_after(struct slist *list, struct slist_node *node, int *out) {
+  if (list == NULL || node == NULL || out == NULL || node->next == NULL) {
+    return -1;
+  }
+
+  struct slist_node *target = node->next;
+
+  *out = target->value;
+  node->next = target->next;
+
+  if (target == list->tail) {
+    list->tail = node;
+  }
+
+  free(target);
+  list->size--;
+
+  return 0;
+}
+
 void slist_clear(struct slist *list) {
   if (list == NULL) {
     return;

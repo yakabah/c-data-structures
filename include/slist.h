@@ -29,6 +29,9 @@ struct slist_node;
  * - Removing an element invalidates pointers to the removed node.
  * - Clearing or destroying the list invalidates all node pointers.
  * - Non-NULL node arguments must point to live nodes owned by a list.
+ * - When both a list and a node are specified, the non-NULL node
+ *   must belong to the specified list if the list is non-NULL.
+ * - Node membership is not checked at runtime.
  */
 struct slist {
   struct slist_node *head; /**< Pointer to the first node. */
@@ -141,6 +144,32 @@ int slist_insert(struct slist *list, size_t index, int value);
  * @post On failure, the output object remains unchanged if out is non-NULL.
  */
 int slist_erase(struct slist *list, size_t index, int *out);
+
+/**
+ * @brief Inserts a value immediately after the specified node.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, node is NULL, the element count would overflow,
+ *            or memory allocation fails.
+ *
+ * @post On success, the list size is increased by one.
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ */
+int slist_insert_after(struct slist *list, struct slist_node *node, int value);
+
+/**
+ * @brief Removes the element immediately after the specified node and stores
+ *        its value in *out.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, node is NULL, out is NULL, or node has no
+ *            successor.
+ *
+ * @post On success, the list size is decreased by one.
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ */
+int slist_erase_after(struct slist *list, struct slist_node *node, int *out);
 
 /**
  * @brief Releases all nodes and resets the list to an empty state.
