@@ -14,6 +14,7 @@ A collection of data structures implemented in C11.
 ## 3. Build and Test
 
 A C11-compatible compiler and GNU Make are required.
+Sanitizer builds require a compiler and runtime with support for AddressSanitizer and UndefinedBehaviorSanitizer.
 
 Run the following command from the project root directory:
 ```sh
