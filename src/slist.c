@@ -364,3 +364,50 @@ int slist_foreach(const struct slist *list, slist_visit_fn visit, void *ctx) {
 
   return 0;
 }
+
+/* List operations */
+int slist_reverse(struct slist *list) {
+  if (list == NULL) {
+    return -1;
+  }
+
+  struct slist_node *prev = NULL;
+  struct slist_node *current = list->head;
+
+  while (current != NULL) {
+    struct slist_node *next = current->next;
+    current->next = prev;
+    prev = current;
+    current = next;
+  }
+
+  list->tail = list->head;
+  list->head = prev;
+
+  return 0;
+}
+
+int slist_concat(struct slist *dst, struct slist *src) {
+  if (dst == NULL ||
+      src == NULL ||
+      dst == src ||
+      src->size > SIZE_MAX - dst->size) {
+    return -1;
+  }
+
+  if (slist_is_empty(src)) {
+    return 0;
+  }
+
+  if (slist_is_empty(dst)) {
+    *dst = *src;
+  } else {
+    dst->tail->next = src->head;
+    dst->tail = src->tail;
+    dst->size += src->size;
+  }
+
+  *src = (struct slist){0};
+
+  return 0;
+}

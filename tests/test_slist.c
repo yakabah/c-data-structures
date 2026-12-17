@@ -2090,6 +2090,340 @@ cleanup:
   return all_passed;
 }
 
+/* List operations */
+static bool test_slist_reverse(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list) != 0) {
+    fprintf(stderr, "FAIL: reverse_setup\n");
+    return false;
+  }
+
+  int ret = slist_reverse(NULL);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: reverse_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: reverse_null_list\n");
+    goto cleanup;
+  }
+
+  ret = slist_reverse(&list);
+  passed = ret == 0 && slist_is_in_empty_state(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: reverse_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: reverse_empty\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 10) != 0) {
+    fprintf(stderr, "FAIL: reverse_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  const int expected_single[] = {10};
+  struct slist_node *old_head = list.head;
+
+  ret = slist_reverse(&list);
+  passed = ret == 0 &&
+           list.head == old_head &&
+           list.tail == old_head &&
+           slist_values_equal(&list, expected_single, 1);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: reverse_single\n");
+  } else {
+    fprintf(stderr, "FAIL: reverse_single\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&list, 20) != 0) {
+    fprintf(stderr, "FAIL: reverse_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  const int expected_two[] = {20, 10};
+  old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+
+  ret = slist_reverse(&list);
+  passed = ret == 0 &&
+           list.head == old_tail &&
+           list.tail == old_head &&
+           slist_values_equal(&list, expected_two, 2);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: reverse_two\n");
+  } else {
+    fprintf(stderr, "FAIL: reverse_two\n");
+    goto cleanup;
+  }
+
+  slist_clear(&list);
+
+  const int expected[] = {10, 20, 30};
+  const int expected_reversed[] = {30, 20, 10};
+  const size_t count = sizeof(expected) / sizeof(expected[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (slist_push_back(&list, expected[i]) != 0) {
+      fprintf(stderr, "FAIL: reverse_setup\n");
+      all_passed = false;
+      goto cleanup;
+    }
+  }
+
+  struct slist_node *old_nodes[3];
+
+  for (size_t i = 0; i < count; i++) {
+    old_nodes[i] = slist_node_at(&list, i);
+
+    if (old_nodes[i] == NULL) {
+      fprintf(stderr, "FAIL: reverse_setup\n");
+      all_passed = false;
+      goto cleanup;
+    }
+  }
+
+  ret = slist_reverse(&list);
+  passed = ret == 0 &&
+           list.head == old_nodes[count - 1] &&
+           list.tail == old_nodes[0] &&
+           slist_values_equal(&list, expected_reversed, count);
+
+  struct slist_node *current = slist_begin(&list);
+
+  for (size_t i = 0; i < count && passed; i++) {
+    passed &= current == old_nodes[count - 1 - i];
+    current = slist_next(current);
+  }
+
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: reverse_multiple\n");
+  } else {
+    fprintf(stderr, "FAIL: reverse_multiple\n");
+    goto cleanup;
+  }
+
+  ret = slist_reverse(&list);
+  passed = ret == 0 &&
+           list.head == old_nodes[0] &&
+           list.tail == old_nodes[count - 1] &&
+           slist_values_equal(&list, expected, count);
+
+  current = slist_begin(&list);
+
+  for (size_t i = 0; i < count && passed; i++) {
+    passed &= current == old_nodes[i];
+    current = slist_next(current);
+  }
+
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: reverse_twice\n");
+  } else {
+    fprintf(stderr, "FAIL: reverse_twice\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_concat(void) {
+  bool all_passed = true;
+  struct slist dst;
+  struct slist src;
+
+  if (slist_init(&dst) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    return false;
+  }
+
+  if (slist_init(&src) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    slist_destroy(&dst);
+    return false;
+  }
+
+  int ret = slist_concat(&dst, &dst);
+  bool passed = ret == -1 && slist_is_in_empty_state(&dst);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_self_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_self_empty\n");
+    goto cleanup;
+  }
+
+  ret = slist_concat(&dst, &src);
+  passed = ret == 0 &&
+           slist_is_in_empty_state(&dst) &&
+           slist_is_in_empty_state(&src);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_both_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_both_empty\n");
+    goto cleanup;
+  }
+
+  if (slist_push_back(&src, 30) != 0 || slist_push_back(&src, 40) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  const int expected_src[] = {30, 40};
+
+  struct slist_node *old_src_head = src.head;
+  struct slist_node *old_src_tail = src.tail;
+
+  ret = slist_concat(NULL, &src);
+  passed = ret == -1 &&
+           src.head == old_src_head &&
+           src.tail == old_src_tail &&
+           slist_values_equal(&src, expected_src, 2);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_null_dst\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_null_dst\n");
+    goto cleanup;
+  }
+
+  ret = slist_concat(&dst, &src);
+  passed = ret == 0 &&
+           dst.head == old_src_head &&
+           dst.tail == old_src_tail &&
+           slist_values_equal(&dst, expected_src, 2) &&
+           slist_is_in_empty_state(&src);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_empty_dst\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_empty_dst\n");
+    abort();
+  }
+
+  struct slist_node *old_dst_head = dst.head;
+  struct slist_node *old_dst_tail = dst.tail;
+
+  ret = slist_concat(&dst, NULL);
+  passed = ret == -1 &&
+           dst.head == old_dst_head &&
+           dst.tail == old_dst_tail &&
+           slist_values_equal(&dst, expected_src, 2);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_null_src\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_null_src\n");
+    goto cleanup;
+  }
+
+  ret = slist_concat(&dst, &dst);
+  passed = ret == -1 &&
+           dst.head == old_dst_head &&
+           dst.tail == old_dst_tail &&
+           slist_values_equal(&dst, expected_src, 2);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_self_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_self_nonempty\n");
+    abort();
+  }
+
+  ret = slist_concat(&dst, &src);
+  passed = ret == 0 &&
+           dst.head == old_dst_head &&
+           dst.tail == old_dst_tail &&
+           slist_values_equal(&dst, expected_src, 2) &&
+           slist_is_in_empty_state(&src);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_empty_src\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_empty_src\n");
+    goto cleanup;
+  }
+
+  const int expected_concat[] = {30, 40, 50, 60};
+  const size_t count = sizeof(expected_concat) / sizeof(expected_concat[0]);
+
+  if (slist_push_back(&src, 50) != 0 || slist_push_back(&src, 60) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  old_dst_head = dst.head;
+  old_dst_tail = dst.tail;
+  old_src_head = src.head;
+  old_src_tail = src.tail;
+
+  ret = slist_concat(&dst, &src);
+  passed = ret == 0 &&
+           dst.head == old_dst_head &&
+           dst.tail == old_src_tail &&
+           slist_values_equal(&dst, expected_concat, count) &&
+           slist_next(old_dst_head) == old_dst_tail &&
+           slist_next(old_dst_tail) == old_src_head &&
+           slist_next(old_src_head) == old_src_tail &&
+           slist_is_in_empty_state(&src);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_nonempty\n");
+    abort();
+  }
+
+  const int expected_reuse[] = {99};
+
+  ret = slist_push_back(&src, 99);
+
+  passed = ret == 0 &&
+           src.head != NULL &&
+           src.head == src.tail &&
+           slist_values_equal(&src, expected_reuse, 1) &&
+           dst.head == old_dst_head &&
+           dst.tail == old_src_tail &&
+           slist_values_equal(&dst, expected_concat, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_src_reuse\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_src_reuse\n");
+    goto cleanup;
+  }
+
+  slist_destroy(&src);
+  passed = dst.head == old_dst_head &&
+           dst.tail == old_src_tail &&
+           slist_values_equal(&dst, expected_concat, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_src_destroy\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_src_destroy\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&src);
+  slist_destroy(&dst);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_slist_init();
   passed &= test_slist_destroy();
@@ -2123,6 +2457,9 @@ int main(void) {
 
   passed &= test_slist_find();
   passed &= test_slist_foreach();
+
+  passed &= test_slist_reverse();
+  passed &= test_slist_concat();
 
   if (!passed) {
     return EXIT_FAILURE;

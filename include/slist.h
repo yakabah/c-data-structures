@@ -26,8 +26,12 @@ struct slist_node;
  * - Node pointers returned by this API are non-owning references.
  * - The caller must not free nodes directly.
  * - Inserting elements does not invalidate existing node pointers.
+ * - Reversing or concatenating lists does not invalidate existing node
+ *   pointers.
+ * - Nodes transferred by concatenation belong to the destination list.
  * - Removing an element invalidates pointers to the removed node.
- * - Clearing or destroying the list invalidates all node pointers.
+ * - Clearing or destroying the list invalidates pointers to all nodes owned by
+ *   that list.
  * - Non-NULL node arguments must point to live nodes owned by a list.
  * - When both a list and a node are specified, the non-NULL node
  *   must belong to the specified list if the list is non-NULL.
@@ -321,5 +325,42 @@ struct slist_node *slist_find(struct slist *list, int value);
  *       without invoking the callback.
  */
 int slist_foreach(const struct slist *list, slist_visit_fn visit, void *ctx);
+
+/* List operations */
+
+/**
+ * @brief Reverses the order of nodes in the list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL.
+ *
+ * @post On success, the element count and the value of each node remain
+ *       unchanged.
+ *
+ * @note Empty and single-element lists remain unchanged.
+ * @note This function neither allocates nor frees memory.
+ */
+int slist_reverse(struct slist *list);
+
+/**
+ * @brief Appends all nodes from src to the end of dst.
+ *
+ * Ownership of the nodes in src is transferred to dst on success.
+ *
+ * @param dst The destination list.
+ * @param src The source list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If dst is NULL, src is NULL, dst equals src, or the combined
+ *            element count would overflow.
+ *
+ * @post On success, src is reset to an empty state.
+ * @post On failure, dst remains unchanged if dst is non-NULL, and src remains
+ *       unchanged if src is non-NULL.
+ *
+ * @note Empty lists are permitted.
+ * @note This function neither allocates nor frees memory.
+ */
+int slist_concat(struct slist *dst, struct slist *src);
 
 #endif
