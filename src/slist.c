@@ -146,20 +146,8 @@ int slist_insert(struct slist *list, size_t index, int value) {
   }
 
   struct slist_node *prev = find_node_at(list, index - 1);
-  struct slist_node *node = malloc(sizeof(*node));
 
-  if (node == NULL) {
-    return -1;
-  }
-
-  *node = (struct slist_node){
-      .value = value,
-      .next = prev->next,
-  };
-  prev->next = node;
-  list->size++;
-
-  return 0;
+  return slist_insert_after(list, prev, value);
 }
 
 int slist_erase(struct slist *list, size_t index, int *out) {
@@ -172,19 +160,8 @@ int slist_erase(struct slist *list, size_t index, int *out) {
   }
 
   struct slist_node *prev = find_node_at(list, index - 1);
-  struct slist_node *node = prev->next;
 
-  *out = node->value;
-  prev->next = node->next;
-
-  if (node == list->tail) {
-    list->tail = prev;
-  }
-
-  free(node);
-  list->size--;
-
-  return 0;
+  return slist_erase_after(list, prev, out);
 }
 
 int slist_insert_after(struct slist *list, struct slist_node *node, int value) {

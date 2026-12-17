@@ -18,6 +18,7 @@ static bool slist_values_equal(struct slist *list, const int *expected,
   }
 
   struct slist_node *current = slist_begin(list);
+  const struct slist_node *last = NULL;
 
   for (size_t i = 0; i < count; i++) {
     int out;
@@ -29,10 +30,11 @@ static bool slist_values_equal(struct slist *list, const int *expected,
       return false;
     }
 
+    last = current;
     current = slist_next(current);
   }
 
-  return current == slist_end(list);
+  return current == slist_end(list) && last == list->tail;
 }
 
 /* Lifecycle */
@@ -217,10 +219,14 @@ static bool test_slist_push_front(void) {
     return false;
   }
 
+  const int expected[] = {10};
+
   value = 10;
   ret = slist_push_front(&list, value);
-  passed =
-      ret == 0 && list.head != NULL && list.head == list.tail && list.size == 1;
+  passed = ret == 0 &&
+           list.head != NULL &&
+           list.head == list.tail &&
+           slist_values_equal(&list, expected, 1);
   all_passed &= passed;
   if (passed) {
     printf("PASS: push_front_empty\n");
@@ -228,6 +234,8 @@ static bool test_slist_push_front(void) {
     fprintf(stderr, "FAIL: push_front_empty\n");
     goto cleanup;
   }
+
+  const int expected_nonempty[] = {20, 10};
 
   value = 20;
   struct slist_node *old_head = list.head;
@@ -237,7 +245,7 @@ static bool test_slist_push_front(void) {
            list.head != NULL &&
            list.head != old_head &&
            list.tail == old_tail &&
-           list.size == 2;
+           slist_values_equal(&list, expected_nonempty, 2);
   all_passed &= passed;
   if (passed) {
     printf("PASS: push_front_nonempty\n");
@@ -268,10 +276,14 @@ static bool test_slist_push_back(void) {
     return false;
   }
 
+  const int expected[] = {10};
+
   value = 10;
   ret = slist_push_back(&list, value);
-  passed =
-      ret == 0 && list.head != NULL && list.head == list.tail && list.size == 1;
+  passed = ret == 0 &&
+           list.head != NULL &&
+           list.head == list.tail &&
+           slist_values_equal(&list, expected, 1);
   all_passed &= passed;
   if (passed) {
     printf("PASS: push_back_empty\n");
@@ -279,6 +291,8 @@ static bool test_slist_push_back(void) {
     fprintf(stderr, "FAIL: push_back_empty\n");
     goto cleanup;
   }
+
+  const int expected_nonempty[] = {10, 20};
 
   value = 20;
   struct slist_node *old_head = list.head;
@@ -288,7 +302,7 @@ static bool test_slist_push_back(void) {
            list.head == old_head &&
            list.tail != NULL &&
            list.tail != old_tail &&
-           list.size == 2;
+           slist_values_equal(&list, expected_nonempty, 2);
   all_passed &= passed;
   if (passed) {
     printf("PASS: push_back_nonempty\n");
@@ -340,8 +354,15 @@ static bool test_slist_pop_front(void) {
     goto cleanup;
   }
 
+  const int expected[] = {10, 20, 30};
+  struct slist_node *old_head = list.head;
+  struct slist_node *old_tail = list.tail;
+
   ret = slist_pop_front(&list, NULL);
-  passed = ret == -1;
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           slist_values_equal(&list, expected, 3);
   all_passed &= passed;
   if (passed) {
     printf("PASS: pop_front_null_out\n");
@@ -350,6 +371,8 @@ static bool test_slist_pop_front(void) {
     goto cleanup;
   }
 
+  const int expected_3_to_2[] = {20, 30};
+
   out = 999;
   ret = slist_pop_front(&list, &out);
   passed = ret == 0 &&
@@ -357,7 +380,7 @@ static bool test_slist_pop_front(void) {
            list.head != NULL &&
            list.tail != NULL &&
            list.head != list.tail &&
-           list.size == 2;
+           slist_values_equal(&list, expected_3_to_2, 2);
   all_passed &= passed;
   if (passed) {
     printf("PASS: pop_front_3_to_2\n");
@@ -366,13 +389,15 @@ static bool test_slist_pop_front(void) {
     goto cleanup;
   }
 
+  const int expected_2_to_1[] = {30};
+
   out = 999;
   ret = slist_pop_front(&list, &out);
   passed = ret == 0 &&
            out == 20 &&
            list.head != NULL &&
            list.head == list.tail &&
-           list.size == 1;
+           slist_values_equal(&list, expected_2_to_1, 1);
   all_passed &= passed;
   if (passed) {
     printf("PASS: pop_front_2_to_1\n");
@@ -1112,9 +1137,12 @@ static bool test_slist_clear(void) {
     return false;
   }
 
+  const int expected[] = {30};
   int ret = slist_push_back(&list, 30);
-  passed =
-      ret == 0 && list.head != NULL && list.head == list.tail && list.size == 1;
+  passed = ret == 0 &&
+           list.head != NULL &&
+           list.head == list.tail &&
+           slist_values_equal(&list, expected, 1);
   all_passed &= passed;
   if (passed) {
     printf("PASS: clear_reuse\n");
