@@ -4,10 +4,12 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 struct slist_node {
-  int value;
   struct slist_node *next;
+  size_t element_size;
+  unsigned char data[];
 };
 
 /* Internal helpers */
