@@ -13,6 +13,42 @@ struct slist_node {
 };
 
 /* Internal helpers */
+static int checked_add_size(size_t a, size_t b, size_t *out) {
+  if (out == NULL || a > SIZE_MAX - b) {
+    return -1;
+  }
+
+  *out = a + b;
+
+  return 0;
+}
+
+static struct slist_node *node_create(size_t element_size, const void *value) {
+  if (value == NULL || element_size == 0) {
+    return NULL;
+  }
+
+  size_t allocated_size;
+  if (checked_add_size(sizeof(struct slist_node), element_size,
+                       &allocated_size) != 0) {
+    return NULL;
+  }
+
+  struct slist_node *node = malloc(allocated_size);
+
+  if (node == NULL) {
+    return NULL;
+  }
+
+  node->next = NULL;
+  node->element_size = element_size;
+  memcpy(node->data, value, element_size);
+
+  return node;
+}
+
+static void node_destroy(struct slist_node *node) { free(node); }
+
 static struct slist_node *find_node_at(const struct slist *list, size_t index) {
   if (list == NULL || index >= list->size) {
     return NULL;
@@ -27,17 +63,28 @@ static struct slist_node *find_node_at(const struct slist *list, size_t index) {
 }
 
 /* Lifecycle */
-int slist_init(struct slist *list) {
-  if (list == NULL) {
+int slist_init(struct slist *list, size_t element_size) {
+  if (list == NULL ||
+      element_size == 0 ||
+      element_size > SIZE_MAX - sizeof(struct slist_node)) {
     return -1;
   }
 
-  *list = (struct slist){0};
+  *list = (struct slist){
+      .element_size = element_size,
+  };
 
   return 0;
 }
 
-void slist_destroy(struct slist *list) { slist_clear(list); }
+void slist_destroy(struct slist *list) {
+  if (list == NULL) {
+    return;
+  }
+
+  slist_clear(list);
+  *list = (struct slist){0};
+}
 
 /* State */
 size_t slist_size(const struct slist *list) {
@@ -53,20 +100,18 @@ bool slist_is_empty(const struct slist *list) {
 }
 
 /* Modifiers */
-int slist_push_front(struct slist *list, int value) {
-  if (list == NULL || list->size == SIZE_MAX) {
+int slist_push_front(struct slist *list, const void *value) {
+  if (list == NULL || value == NULL || list->size == SIZE_MAX) {
     return -1;
   }
 
-  struct slist_node *node = malloc(sizeof(*node));
+  struct slist_node *node = node_create(list->element_size, value);
+
   if (node == NULL) {
     return -1;
   }
 
-  *node = (struct slist_node){
-      .value = value,
-      .next = list->head,
-  };
+  node->next = list->head;
 
   if (list->size == 0) {
     list->tail = node;
@@ -78,20 +123,16 @@ int slist_push_front(struct slist *list, int value) {
   return 0;
 }
 
-int slist_push_back(struct slist *list, int value) {
-  if (list == NULL || list->size == SIZE_MAX) {
+int slist_push_back(struct slist *list, const void *value) {
+  if (list == NULL || value == NULL || list->size == SIZE_MAX) {
     return -1;
   }
 
-  struct slist_node *node = malloc(sizeof(*node));
+  struct slist_node *node = node_create(list->element_size, value);
+
   if (node == NULL) {
     return -1;
   }
-
-  *node = (struct slist_node){
-      .value = value,
-      .next = NULL,
-  };
 
   if (list->size == 0) {
     list->head = node;
@@ -105,13 +146,17 @@ int slist_push_back(struct slist *list, int value) {
   return 0;
 }
 
-int slist_pop_front(struct slist *list, int *out) {
-  if (slist_is_empty(list) || out == NULL) {
+int slist_pop_front(struct slist *list, void *out) {
+  if (slist_is_empty(list)) {
     return -1;
   }
 
   struct slist_node *old_head = list->head;
-  *out = old_head->value;
+
+  if (out != NULL) {
+    memcpy(out, old_head->data, list->element_size);
+  }
+
   list->head = old_head->next;
   list->size--;
 
@@ -119,13 +164,13 @@ int slist_pop_front(struct slist *list, int *out) {
     list->tail = NULL;
   }
 
-  free(old_head);
+  node_destroy(old_head);
 
   return 0;
 }
 
-int slist_pop_back(struct slist *list, int *out) {
-  if (out == NULL || slist_is_empty(list)) {
+int slist_pop_back(struct slist *list, void *out) {
+  if (slist_is_empty(list)) {
     return -1;
   }
 
@@ -134,8 +179,11 @@ int slist_pop_back(struct slist *list, int *out) {
   return slist_erase(list, index, out);
 }
 
-int slist_insert(struct slist *list, size_t index, int value) {
-  if (list == NULL || index > list->size || list->size == SIZE_MAX) {
+int slist_insert(struct slist *list, size_t index, const void *value) {
+  if (list == NULL ||
+      value == NULL ||
+      index > list->size ||
+      list->size == SIZE_MAX) {
     return -1;
   }
 
@@ -152,8 +200,8 @@ int slist_insert(struct slist *list, size_t index, int value) {
   return slist_insert_after(list, prev, value);
 }
 
-int slist_erase(struct slist *list, size_t index, int *out) {
-  if (list == NULL || out == NULL || index >= list->size) {
+int slist_erase(struct slist *list, size_t index, void *out) {
+  if (list == NULL || index >= list->size) {
     return -1;
   }
 
@@ -166,20 +214,19 @@ int slist_erase(struct slist *list, size_t index, int *out) {
   return slist_erase_after(list, prev, out);
 }
 
-int slist_insert_after(struct slist *list, struct slist_node *node, int value) {
-  if (list == NULL || node == NULL || list->size == SIZE_MAX) {
+int slist_insert_after(struct slist *list, struct slist_node *node,
+                       const void *value) {
+  if (list == NULL || node == NULL || value == NULL || list->size == SIZE_MAX) {
     return -1;
   }
 
-  struct slist_node *new_node = malloc(sizeof(*new_node));
+  struct slist_node *new_node = node_create(list->element_size, value);
+
   if (new_node == NULL) {
     return -1;
   }
 
-  *new_node = (struct slist_node){
-      .value = value,
-      .next = node->next,
-  };
+  new_node->next = node->next;
 
   node->next = new_node;
 
@@ -192,21 +239,25 @@ int slist_insert_after(struct slist *list, struct slist_node *node, int value) {
   return 0;
 }
 
-int slist_erase_after(struct slist *list, struct slist_node *node, int *out) {
-  if (list == NULL || node == NULL || out == NULL || node->next == NULL) {
+int slist_erase_after(struct slist *list, struct slist_node *node, void *out) {
+  if (list == NULL || node == NULL || node->next == NULL) {
     return -1;
   }
 
   struct slist_node *target = node->next;
 
-  *out = target->value;
+  if (out != NULL) {
+    memcpy(out, target->data, list->element_size);
+  }
+
   node->next = target->next;
 
   if (target == list->tail) {
     list->tail = node;
   }
 
-  free(target);
+  node_destroy(target);
+
   list->size--;
 
   return 0;
@@ -221,60 +272,50 @@ void slist_clear(struct slist *list) {
 
   while (current != NULL) {
     struct slist_node *next = current->next;
-    free(current);
+    node_destroy(current);
     current = next;
   }
 
-  *list = (struct slist){0};
+  *list = (struct slist){
+      .element_size = list->element_size,
+  };
 }
 
 /* Element access */
-int slist_front(const struct slist *list, int *out) {
-  if (slist_is_empty(list) || out == NULL) {
+int slist_front(const struct slist *list, void *out) {
+  if (out == NULL || slist_is_empty(list)) {
     return -1;
   }
 
-  *out = list->head->value;
-
-  return 0;
+  return slist_node_get(list->head, out);
 }
 
-int slist_back(const struct slist *list, int *out) {
-  if (slist_is_empty(list) || out == NULL) {
+int slist_back(const struct slist *list, void *out) {
+  if (out == NULL || slist_is_empty(list)) {
     return -1;
   }
 
-  *out = list->tail->value;
-
-  return 0;
+  return slist_node_get(list->tail, out);
 }
 
-int slist_get(const struct slist *list, size_t index, int *out) {
+int slist_get(const struct slist *list, size_t index, void *out) {
   if (out == NULL) {
     return -1;
   }
 
   const struct slist_node *node = find_node_at(list, index);
 
-  if (node == NULL) {
-    return -1;
-  }
-
-  *out = node->value;
-
-  return 0;
+  return slist_node_get(node, out);
 }
 
-int slist_set(struct slist *list, size_t index, int value) {
-  struct slist_node *node = find_node_at(list, index);
-
-  if (node == NULL) {
+int slist_set(struct slist *list, size_t index, const void *value) {
+  if (value == NULL) {
     return -1;
   }
 
-  node->value = value;
+  struct slist_node *node = find_node_at(list, index);
 
-  return 0;
+  return slist_node_set(node, value);
 }
 
 /* Traversal and node access */
@@ -295,35 +336,36 @@ struct slist_node *slist_node_at(struct slist *list, size_t index) {
   return find_node_at(list, index);
 }
 
-int slist_node_get(const struct slist_node *node, int *out) {
+int slist_node_get(const struct slist_node *node, void *out) {
   if (node == NULL || out == NULL) {
     return -1;
   }
 
-  *out = node->value;
+  memcpy(out, node->data, node->element_size);
 
   return 0;
 }
 
-int slist_node_set(struct slist_node *node, int value) {
-  if (node == NULL) {
+int slist_node_set(struct slist_node *node, const void *value) {
+  if (node == NULL || value == NULL) {
     return -1;
   }
 
-  node->value = value;
+  memcpy(node->data, value, node->element_size);
 
   return 0;
 }
 
 /* Search and callback-based traversal */
-struct slist_node *slist_find(struct slist *list, int value) {
-  if (slist_is_empty(list)) {
+struct slist_node *slist_find(struct slist *list, const void *value,
+                              slist_equal_fn equal) {
+  if (list == NULL || value == NULL || equal == NULL) {
     return NULL;
   }
 
   for (struct slist_node *current = list->head; current != NULL;
        current = current->next) {
-    if (current->value == value) {
+    if (equal(current->data, value)) {
       return current;
     }
   }
@@ -331,14 +373,31 @@ struct slist_node *slist_find(struct slist *list, int value) {
   return NULL;
 }
 
-int slist_foreach(const struct slist *list, slist_visit_fn visit, void *ctx) {
+struct slist_node *slist_find_if(struct slist *list,
+                                 slist_predicate_fn predicate, void *context) {
+  if (list == NULL || predicate == NULL) {
+    return NULL;
+  }
+
+  for (struct slist_node *current = list->head; current != NULL;
+       current = current->next) {
+    if (predicate(current->data, context)) {
+      return current;
+    }
+  }
+
+  return NULL;
+}
+
+int slist_foreach(const struct slist *list, slist_visit_fn visit,
+                  void *context) {
   if (list == NULL || visit == NULL) {
     return -1;
   }
 
   for (const struct slist_node *current = list->head; current != NULL;
        current = current->next) {
-    visit(current->value, ctx);
+    visit(current->data, context);
   }
 
   return 0;
@@ -346,7 +405,7 @@ int slist_foreach(const struct slist *list, slist_visit_fn visit, void *ctx) {
 
 /* List operations */
 int slist_reverse(struct slist *list) {
-  if (list == NULL) {
+  if (list == NULL || list->element_size == 0) {
     return -1;
   }
 
@@ -370,6 +429,9 @@ int slist_concat(struct slist *dst, struct slist *src) {
   if (dst == NULL ||
       src == NULL ||
       dst == src ||
+      dst->element_size == 0 ||
+      src->element_size == 0 ||
+      dst->element_size != src->element_size ||
       src->size > SIZE_MAX - dst->size) {
     return -1;
   }
@@ -386,7 +448,9 @@ int slist_concat(struct slist *dst, struct slist *src) {
     dst->size += src->size;
   }
 
-  *src = (struct slist){0};
+  *src = (struct slist){
+      .element_size = src->element_size,
+  };
 
   return 0;
 }
