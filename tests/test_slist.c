@@ -2126,6 +2126,131 @@ cleanup:
   return all_passed;
 }
 
+static bool int_greater_than(const void *element, void *context) {
+  if (context == NULL) {
+    return false;
+  }
+
+  int value;
+  const int *threshold = context;
+
+  memcpy(&value, element, sizeof(value));
+
+  return value > *threshold;
+}
+
+static bool int_is_even(const void *element, void *context) {
+  (void)context;
+
+  int value;
+  memcpy(&value, element, sizeof(value));
+
+  return value % 2 == 0;
+}
+
+static bool test_slist_find_if(void) {
+  bool all_passed = true;
+  struct slist list;
+  if (slist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: find_if_setup\n");
+    return false;
+  }
+
+  int threshold = 15;
+  struct slist_node *node = slist_find_if(NULL, int_greater_than, &threshold);
+  bool passed = node == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_null_list\n");
+  }
+
+  node = slist_find_if(&list, int_greater_than, &threshold);
+  passed = node == NULL && slist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_empty\n");
+  }
+
+  const int values[] = {11, 20, 31, 40};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (slist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: find_if_setup\n");
+      all_passed = false;
+      goto cleanup;
+    }
+  }
+
+  node = slist_find_if(&list, NULL, &threshold);
+  passed = node == NULL && slist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_null_predicate\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_null_predicate\n");
+  }
+
+  threshold = 10;
+  node = slist_find_if(&list, int_greater_than, &threshold);
+  passed = node == list.head && slist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_first\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_first\n");
+  }
+
+  threshold = 15;
+  node = slist_find_if(&list, int_greater_than, &threshold);
+  passed = node == slist_node_at(&list, 1) &&
+           slist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_middle\n");
+  }
+
+  threshold = 35;
+  node = slist_find_if(&list, int_greater_than, &threshold);
+  passed = node == list.tail && slist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_last\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_last\n");
+  }
+
+  threshold = 40;
+  node = slist_find_if(&list, int_greater_than, &threshold);
+  passed = node == NULL && slist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_not_found\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_not_found\n");
+  }
+
+  node = slist_find_if(&list, int_is_even, NULL);
+  passed = node == slist_node_at(&list, 1) &&
+           slist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: find_if_null_context\n");
+  } else {
+    fprintf(stderr, "FAIL: find_if_null_context\n");
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
 struct foreach_test_context {
   int values[3];
   size_t count;
@@ -2733,6 +2858,7 @@ int main(void) {
   passed &= test_slist_node_set();
 
   passed &= test_slist_find();
+  passed &= test_slist_find_if();
   passed &= test_slist_foreach();
 
   passed &= test_slist_reverse();
