@@ -1941,6 +1941,17 @@ static bool test_slist_node_set(void) {
     fprintf(stderr, "FAIL: node_set_null_node\n");
   }
 
+  const int expected_unchanged[] = {10, 20, 30};
+
+  ret = slist_node_set(node, NULL);
+  passed = ret == -1 && slist_int_values_equal(&list, expected_unchanged, 3);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: node_set_null_value\n");
+  } else {
+    fprintf(stderr, "FAIL: node_set_null_value\n");
+  }
+
   value = 99;
   struct slist_node *old_head = list.head;
   struct slist_node *old_tail = list.tail;
@@ -2292,6 +2303,17 @@ static bool test_slist_reverse(void) {
     goto cleanup;
   }
 
+  struct slist zero_list = {0};
+  ret = slist_reverse(&zero_list);
+  passed = ret == -1 && slist_is_in_empty_state(&zero_list, 0);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: reverse_zero_element_size\n");
+  } else {
+    fprintf(stderr, "FAIL: reverse_zero_element_size\n");
+    goto cleanup;
+  }
+
   ret = slist_reverse(&list);
   passed = ret == 0 && slist_is_in_empty_state(&list, sizeof(int));
   all_passed &= passed;
@@ -2424,6 +2446,7 @@ static bool test_slist_concat(void) {
   bool all_passed = true;
   struct slist dst;
   struct slist src;
+  struct slist other = {0};
 
   if (slist_init(&dst, sizeof(int)) != 0) {
     fprintf(stderr, "FAIL: concat_setup\n");
@@ -2436,6 +2459,11 @@ static bool test_slist_concat(void) {
     return false;
   }
 
+  if (slist_init(&other, sizeof(int) + 1) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    return false;
+  }
+
   int ret = slist_concat(&dst, &dst);
   bool passed = ret == -1 && slist_is_in_empty_state(&dst, sizeof(int));
   all_passed &= passed;
@@ -2443,6 +2471,33 @@ static bool test_slist_concat(void) {
     printf("PASS: concat_self_empty\n");
   } else {
     fprintf(stderr, "FAIL: concat_self_empty\n");
+    goto cleanup;
+  }
+
+  struct slist zero_dst = {0};
+  struct slist zero_src = {0};
+
+  ret = slist_concat(&zero_dst, &zero_src);
+  passed = ret == -1 &&
+           slist_is_in_empty_state(&zero_dst, 0) &&
+           slist_is_in_empty_state(&zero_src, 0);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_zero_element_size\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_zero_element_size\n");
+    goto cleanup;
+  }
+
+  ret = slist_concat(&dst, &other);
+  passed = ret == -1 &&
+           slist_is_in_empty_state(&dst, sizeof(int)) &&
+           slist_is_in_empty_state(&other, sizeof(int) + 1);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_size_mismatch_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_size_mismatch_empty\n");
     goto cleanup;
   }
 
@@ -2572,6 +2627,42 @@ static bool test_slist_concat(void) {
     abort();
   }
 
+  unsigned char data[sizeof(int) + 1];
+  memset(data, 0xA5, sizeof data);
+
+  if (slist_push_back(&other, data) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  old_dst_head = dst.head;
+  old_dst_tail = dst.tail;
+  struct slist_node *old_other_head = other.head;
+  struct slist_node *old_other_tail = other.tail;
+
+  ret = slist_concat(&dst, &other);
+  unsigned char after[sizeof data];
+
+  passed = ret == -1 &&
+           dst.head == old_dst_head &&
+           dst.tail == old_dst_tail &&
+           other.head == old_other_head &&
+           other.tail == old_other_tail &&
+           dst.element_size == sizeof(int) &&
+           other.element_size == sizeof data &&
+           other.size == 1 &&
+           slist_int_values_equal(&dst, expected_concat, count) &&
+           slist_front(&other, after) == 0 &&
+           memcmp(data, after, sizeof data) == 0;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: concat_size_mismatch\n");
+  } else {
+    fprintf(stderr, "FAIL: concat_size_mismatch\n");
+    goto cleanup;
+  }
+
   const int expected_reuse[] = {99};
 
   ret = slist_push_back(&src, &(int){99});
@@ -2604,6 +2695,7 @@ static bool test_slist_concat(void) {
   }
 
 cleanup:
+  slist_destroy(&other);
   slist_destroy(&src);
   slist_destroy(&dst);
   return all_passed;
