@@ -16,13 +16,18 @@ struct slist_node;
  *
  * A list stores elements of the same type and fixed size.
  * Elements are copied by value.
+ * For pointer elements, only the pointer value is copied.
+ * The pointed-to object is not copied or owned by the list.
  *
  * - The list owns all its nodes.
  * - Copying the list structure must not be used to create another owner.
  * - The caller is responsible for managing resources referenced by stored
  *   elements.
  * - The caller must not modify the members directly.
- * - Unless otherwise specified, the caller must use an initialized list.
+ * - Unless otherwise specified, a non-NULL list argument must refer to
+ *   a list successfully initialized by slist_init() and not yet destroyed.
+ * - A zero-initialized list is not an initialized list. It may be passed
+ *   to functions that explicitly document support for this state.
  * - Non-NULL source and destination pointers passed to element operations
  *   must point to valid objects of the appropriate type and size that are
  *   readable and writable, respectively. These objects must not overlap
@@ -457,8 +462,6 @@ struct slist_node *slist_find_if(struct slist *list,
  *
  * @retval 0 Success.
  * @retval -1 If list is NULL or visit is NULL.
- *
- * @pre The callback must not modify the list or list elements during traversal.
  *
  * @post The list remains unchanged if list is non-NULL.
  *
