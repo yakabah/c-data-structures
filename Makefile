@@ -31,7 +31,7 @@ TEST_BINS := $(patsubst tests/%.c,$(BUILD_DIR)/tests/%,$(TEST_SRCS))
 
 DEPS := $(LIB_OBJS:.o=.d) $(TEST_OBJS:.o=.d)
 
-.PHONY: all test clean
+.PHONY: all test test-sanitize clean
 
 all: $(TEST_BINS)
 
@@ -40,6 +40,11 @@ test: all
 		echo "Running $$t"; \
 		"$$t"; \
 	done
+
+test-sanitize:
+	ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+	UBSAN_OPTIONS=halt_on_error=1 \
+	$(MAKE) SANITIZE=1 test
 
 $(TEST_BINS): $(BUILD_DIR)/tests/%: $(BUILD_DIR)/obj/tests/%.o $(LIB_OBJS)
 	mkdir -p $(@D)
