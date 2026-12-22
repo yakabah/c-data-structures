@@ -2826,6 +2826,339 @@ cleanup:
   return all_passed;
 }
 
+static bool test_slist_char(void) {
+  bool all_passed = true;
+  struct slist list;
+
+  int ret = slist_init(&list, sizeof(char));
+  bool passed = ret == 0 && slist_is_in_empty_state(&list, sizeof(char));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: char_init\n");
+  } else {
+    fprintf(stderr, "FAIL: char_init\n");
+    return false;
+  }
+
+  char a = 'A';
+  char b = 'B';
+  char c = 'C';
+  char out;
+
+  ret = slist_push_back(&list, &a);
+  passed = ret == 0 && slist_get(&list, 0, &out) == 0 && out == a;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: char_push_back_A\n");
+  } else {
+    fprintf(stderr, "FAIL: char_push_back_A\n");
+    goto cleanup;
+  }
+
+  ret = slist_push_back(&list, &b);
+  passed = ret == 0 && slist_get(&list, 1, &out) == 0 && out == b;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: char_push_back_B\n");
+  } else {
+    fprintf(stderr, "FAIL: char_push_back_B\n");
+    goto cleanup;
+  }
+
+  ret = slist_push_front(&list, &c);
+  passed = ret == 0 && slist_get(&list, 0, &out) == 0 && out == c;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: char_push_front_C\n");
+  } else {
+    fprintf(stderr, "FAIL: char_push_front_C\n");
+    goto cleanup;
+  }
+
+  ret = slist_get(&list, 1, &out);
+  passed = ret == 0 && out == a;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: char_get\n");
+  } else {
+    fprintf(stderr, "FAIL: char_get\n");
+    goto cleanup;
+  }
+
+  ret = slist_pop_front(&list, &out);
+  passed = ret == 0 && out == c;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: char_pop_front\n");
+  } else {
+    fprintf(stderr, "FAIL: char_pop_front\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_double(void) {
+  bool all_passed = true;
+  struct slist list;
+
+  int ret = slist_init(&list, sizeof(double));
+  bool passed = ret == 0 && slist_is_in_empty_state(&list, sizeof(double));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_init\n");
+  } else {
+    fprintf(stderr, "FAIL: double_init\n");
+    return false;
+  }
+
+  const double values[] = {1.25, 2.5, 3.75};
+  const double replacement = 9.5;
+  double out;
+
+  double value = values[0];
+  ret = slist_push_back(&list, &value);
+  passed = ret == 0 && slist_get(&list, 0, &out) == 0 && out == value;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_push_back_1.25\n");
+  } else {
+    fprintf(stderr, "FAIL: double_push_back_1.25\n");
+    goto cleanup;
+  }
+
+  value = values[1];
+  ret = slist_push_back(&list, &value);
+  passed = ret == 0 && slist_get(&list, 1, &out) == 0 && out == value;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_push_back_2.5\n");
+  } else {
+    fprintf(stderr, "FAIL: double_push_back_2.5\n");
+    goto cleanup;
+  }
+
+  value = values[2];
+  ret = slist_push_back(&list, &value);
+  passed = ret == 0 && slist_get(&list, 2, &out) == 0 && out == value;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_push_back_3.75\n");
+  } else {
+    fprintf(stderr, "FAIL: double_push_back_3.75\n");
+    goto cleanup;
+  }
+
+  ret = slist_set(&list, 1, &replacement);
+  passed = ret == 0 && slist_get(&list, 1, &out) == 0 && out == replacement;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_set\n");
+  } else {
+    fprintf(stderr, "FAIL: double_set\n");
+    goto cleanup;
+  }
+
+  ret = slist_get(&list, 1, &out);
+  passed = ret == 0 && out == replacement;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_get\n");
+  } else {
+    fprintf(stderr, "FAIL: double_get\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+struct test_record {
+  int id;
+  double score;
+  char name[16];
+};
+
+static bool test_record_equal(const struct test_record *a,
+                              const struct test_record *b) {
+  return a->id == b->id &&
+         a->score == b->score &&
+         memcmp(a->name, b->name, sizeof(a->name)) == 0;
+}
+
+static bool test_slist_struct(void) {
+  bool all_passed = true;
+  struct slist list;
+
+  int ret = slist_init(&list, sizeof(struct test_record));
+  bool passed =
+      ret == 0 && slist_is_in_empty_state(&list, sizeof(struct test_record));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_init\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_init\n");
+    return false;
+  }
+
+  const struct test_record values[] = {
+      {.id = 1, .score = 85.5, .name = "Alice"},
+      {.id = 2, .score = 90.0, .name = "Bob"},
+      {.id = 3, .score = 72.5, .name = "Charlie"},
+  };
+
+  struct test_record out;
+  ret = slist_push_back(&list, &values[0]);
+  passed = ret == 0 &&
+           slist_get(&list, 0, &out) == 0 &&
+           test_record_equal(&out, &values[0]);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_push_0\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_push_0\n");
+    goto cleanup;
+  }
+
+  ret = slist_push_back(&list, &values[2]);
+  passed = ret == 0 &&
+           slist_get(&list, 1, &out) == 0 &&
+           test_record_equal(&out, &values[2]);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_push_2\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_push_2\n");
+    goto cleanup;
+  }
+
+  ret = slist_insert(&list, 1, &values[1]);
+  passed = ret == 0 &&
+           slist_get(&list, 1, &out) == 0 &&
+           test_record_equal(&out, &values[1]);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_insert\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_insert\n");
+    goto cleanup;
+  }
+
+  out = values[0];
+  ret = slist_get(&list, 1, &out);
+  passed = ret == 0 && test_record_equal(&out, &values[1]);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_get\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_get\n");
+    goto cleanup;
+  }
+
+  out = values[0];
+  ret = slist_erase(&list, 1, &out);
+  passed = ret == 0 && test_record_equal(&out, &values[1]);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_erase\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_erase\n");
+    goto cleanup;
+  }
+
+  ret = slist_get(&list, 1, &out);
+  passed = ret == 0 && test_record_equal(&out, &values[2]);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_get_after_erase\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_get_after_erase\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_slist_pointer(void) {
+  bool all_passed = true;
+  struct slist list;
+
+  int ret = slist_init(&list, sizeof(int *));
+  bool passed = ret == 0 && slist_is_in_empty_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_init\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_init\n");
+    return false;
+  }
+
+  int value = 42;
+  int *ptr = &value;
+  int *null_ptr = NULL;
+  int *out = NULL;
+
+  ret = slist_push_back(&list, &ptr);
+  passed = ret == 0;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_push\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_push\n");
+    goto cleanup;
+  }
+
+  ret = slist_push_back(&list, &null_ptr);
+  passed = ret == 0;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_push_null\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_push_null\n");
+    goto cleanup;
+  }
+
+  ret = slist_get(&list, 0, &out);
+  passed = ret == 0 && out == ptr;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_get\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_get\n");
+    goto cleanup;
+  }
+
+  ret = slist_pop_back(&list, &out);
+  passed = ret == 0 && out == NULL;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_pop_null\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_pop_null\n");
+    goto cleanup;
+  }
+
+  ret = slist_pop_front(&list, &out);
+  passed =
+      ret == 0 && out == ptr && slist_is_in_empty_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_pop_last\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_pop_last\n");
+    goto cleanup;
+  }
+
+cleanup:
+  slist_destroy(&list);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = test_slist_init();
   passed &= test_slist_destroy();
@@ -2863,6 +3196,11 @@ int main(void) {
 
   passed &= test_slist_reverse();
   passed &= test_slist_concat();
+
+  passed &= test_slist_char();
+  passed &= test_slist_double();
+  passed &= test_slist_struct();
+  passed &= test_slist_pointer();
 
   if (!passed) {
     return EXIT_FAILURE;
