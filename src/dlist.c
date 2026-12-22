@@ -1,5 +1,6 @@
 #include "dlist.h"
 
+#include <assert.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -49,6 +50,56 @@ static struct dlist_node *node_create(size_t element_size, const void *value) {
 
 static void node_destroy(struct dlist_node *node) { free(node); }
 
+static void link_between(struct dlist *list, struct dlist_node *prev,
+                         struct dlist_node *next, struct dlist_node *node) {
+  assert(list != NULL);
+  assert(node != NULL);
+  assert(list->size < SIZE_MAX);
+
+  node->prev = prev;
+  node->next = next;
+
+  if (prev != NULL) {
+    prev->next = node;
+  } else {
+    list->head = node;
+  }
+
+  if (next != NULL) {
+    next->prev = node;
+  } else {
+    list->tail = node;
+  }
+
+  list->size++;
+}
+
+static void unlink_node(struct dlist *list, struct dlist_node *node) {
+  assert(list != NULL);
+  assert(node != NULL);
+  assert(list->size > 0);
+
+  struct dlist_node *prev = node->prev;
+  struct dlist_node *next = node->next;
+
+  if (prev != NULL) {
+    prev->next = next;
+  } else {
+    list->head = next;
+  }
+
+  if (next != NULL) {
+    next->prev = prev;
+  } else {
+    list->tail = prev;
+  }
+
+  list->size--;
+
+  node->prev = NULL;
+  node->next = NULL;
+}
+
 /* Lifecycle */
 int dlist_init(struct dlist *list, size_t element_size) {
   if (list == NULL ||
@@ -62,6 +113,18 @@ int dlist_init(struct dlist *list, size_t element_size) {
   };
 
   return 0;
+}
+
+void dlist_destroy(struct dlist *list) {
+  if (list == NULL) {
+    return;
+  }
+
+  if (list->element_size != 0) {
+    dlist_clear(list);
+  }
+
+  *list = (struct dlist){0};
 }
 
 /* State */
@@ -78,3 +141,88 @@ bool dlist_is_empty(const struct dlist *list) {
 }
 
 /* Modifiers */
+int dlist_push_front(struct dlist *list, const void *value) {
+  if (list == NULL ||
+      value == NULL ||
+      list->element_size == 0 ||
+      list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct dlist_node *node = node_create(list->element_size, value);
+
+  if (node == NULL) {
+    return -1;
+  }
+
+  link_between(list, NULL, list->head, node);
+
+  return 0;
+}
+
+int dlist_push_back(struct dlist *list, const void *value) {
+  if (list == NULL ||
+      value == NULL ||
+      list->element_size == 0 ||
+      list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct dlist_node *node = node_create(list->element_size, value);
+
+  if (node == NULL) {
+    return -1;
+  }
+
+  link_between(list, list->tail, NULL, node);
+
+  return 0;
+}
+
+int dlist_pop_front(struct dlist *list, void *out) {
+  if (dlist_is_empty(list)) {
+    return -1;
+  }
+
+  struct dlist_node *node = list->head;
+
+  if (out != NULL) {
+    memcpy(out, node->data, list->element_size);
+  }
+
+  unlink_node(list, node);
+
+  node_destroy(node);
+
+  return 0;
+}
+
+int dlist_pop_back(struct dlist *list, void *out) {
+  if (dlist_is_empty(list)) {
+    return -1;
+  }
+
+  struct dlist_node *node = list->tail;
+
+  if (out != NULL) {
+    memcpy(out, node->data, list->element_size);
+  }
+
+  unlink_node(list, node);
+
+  node_destroy(node);
+
+  return 0;
+}
+
+void dlist_clear(struct dlist *list) {
+  if (list == NULL) {
+    return;
+  }
+
+  while (list->head != NULL) {
+    struct dlist_node *node = list->head;
+    unlink_node(list, node);
+    node_destroy(node);
+  }
+}

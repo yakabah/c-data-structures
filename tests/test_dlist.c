@@ -16,6 +16,15 @@ static bool dlist_is_in_empty_state(const struct dlist *list,
          list->element_size == expected_element_size;
 }
 
+static bool dlist_is_in_singleton_state(const struct dlist *list,
+                                        size_t expected_element_size) {
+  return list != NULL &&
+         list->head != NULL &&
+         list->head == list->tail &&
+         list->size == 1 &&
+         list->element_size == expected_element_size;
+}
+
 static bool test_dlist_init(void) {
   bool all_passed = true;
   struct dlist list;
@@ -60,6 +69,65 @@ static bool test_dlist_init(void) {
     fprintf(stderr, "FAIL: init_element_size_overflow\n");
   }
 
+  return all_passed;
+}
+
+static bool test_dlist_destroy(void) {
+  bool all_passed = true;
+
+  dlist_destroy(NULL);
+  printf("PASS: destroy_null\n");
+
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: destroy_setup\n");
+    return false;
+  }
+
+  struct dlist zero = {0};
+
+  dlist_destroy(&zero);
+  bool passed = dlist_is_in_empty_state(&zero, 0);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: destroy_zero_initialized\n");
+  } else {
+    fprintf(stderr, "FAIL: destroy_zero_initialized\n");
+    goto cleanup;
+  }
+
+  int first = 10;
+  int second = 20;
+
+  if (dlist_push_back(&list, &first) != 0 ||
+      dlist_push_back(&list, &second) != 0) {
+    fprintf(stderr, "FAIL: destroy_nonempty_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  dlist_destroy(&list);
+  passed = dlist_is_in_empty_state(&list, 0);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: destroy_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: destroy_nonempty\n");
+    goto cleanup;
+  }
+
+  dlist_destroy(&list);
+  passed = dlist_is_in_empty_state(&list, 0);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: destroy_repeated\n");
+  } else {
+    fprintf(stderr, "FAIL: destroy_repeated\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
   return all_passed;
 }
 
@@ -119,11 +187,789 @@ static bool test_dlist_is_empty(void) {
   return all_passed;
 }
 
+static bool test_dlist_push_front(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: push_front_setup\n");
+    return false;
+  }
+
+  int value = 10;
+
+  int ret = dlist_push_front(NULL, &value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_front_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: push_front_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_push_front(&list, NULL);
+  passed = ret == -1 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_front_null_value\n");
+  } else {
+    fprintf(stderr, "FAIL: push_front_null_value\n");
+    goto cleanup;
+  }
+
+  struct dlist zero = {0};
+
+  ret = dlist_push_front(&zero, &value);
+  passed = ret == -1 && dlist_is_in_empty_state(&zero, 0);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_front_zero_initialized\n");
+  } else {
+    fprintf(stderr, "FAIL: push_front_zero_initialized\n");
+    goto cleanup;
+  }
+
+  int first = 10;
+
+  ret = dlist_push_front(&list, &first);
+  passed = ret == 0 &&
+           dlist_is_in_singleton_state(&list, sizeof(int)) &&
+           dlist_size(&list) == 1 &&
+           !dlist_is_empty(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_front_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: push_front_empty\n");
+    goto cleanup;
+  }
+
+  struct dlist_node *old_head = list.head;
+  int second = 20;
+
+  ret = dlist_push_front(&list, &second);
+  passed = ret == 0 &&
+           list.head != NULL &&
+           list.head != old_head &&
+           list.tail == old_head &&
+           list.size == 2 &&
+           list.element_size == sizeof(int);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_front_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: push_front_nonempty\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_push_back(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: push_back_setup\n");
+    return false;
+  }
+
+  int value = 10;
+
+  int ret = dlist_push_back(NULL, &value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_back_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: push_back_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_push_back(&list, NULL);
+  passed = ret == -1 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_back_null_value\n");
+  } else {
+    fprintf(stderr, "FAIL: push_back_null_value\n");
+    goto cleanup;
+  }
+
+  struct dlist zero = {0};
+
+  ret = dlist_push_back(&zero, &value);
+  passed = ret == -1 && dlist_is_in_empty_state(&zero, 0);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_back_zero_initialized\n");
+  } else {
+    fprintf(stderr, "FAIL: push_back_zero_initialized\n");
+    goto cleanup;
+  }
+
+  int first = 10;
+
+  ret = dlist_push_back(&list, &first);
+  passed = ret == 0 &&
+           dlist_is_in_singleton_state(&list, sizeof(int)) &&
+           dlist_size(&list) == 1 &&
+           !dlist_is_empty(&list);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_back_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: push_back_empty\n");
+    goto cleanup;
+  }
+
+  struct dlist_node *old_tail = list.tail;
+  int second = 20;
+
+  ret = dlist_push_back(&list, &second);
+  passed = ret == 0 &&
+           list.tail != NULL &&
+           list.tail != old_tail &&
+           list.head == old_tail &&
+           list.size == 2 &&
+           list.element_size == sizeof(int);
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: push_back_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: push_back_nonempty\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_pop_front(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_front_setup\n");
+    return false;
+  }
+
+  int out = -999;
+
+  int ret = dlist_pop_front(NULL, &out);
+  bool passed = ret == -1 && out == -999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_pop_front(&list, &out);
+  passed =
+      ret == -1 && out == -999 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_empty\n");
+    goto cleanup;
+  }
+
+  int first = 10;
+  int second = 20;
+
+  if (dlist_push_back(&list, &first) != 0 ||
+      dlist_push_back(&list, &second) != 0) {
+    fprintf(stderr, "FAIL: pop_front_nonempty_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct dlist_node *old_tail = list.tail;
+
+  ret = dlist_pop_front(&list, &out);
+  passed = ret == 0 &&
+           out == 10 &&
+           dlist_is_in_singleton_state(&list, sizeof(int)) &&
+           list.head == old_tail;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_nonempty\n");
+    goto cleanup;
+  }
+
+  out = -999;
+
+  ret = dlist_pop_front(&list, &out);
+  passed = ret == 0 && out == 20 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_singleton\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_singleton\n");
+    goto cleanup;
+  }
+
+  if (dlist_push_back(&list, &first) != 0) {
+    fprintf(stderr, "FAIL: pop_front_null_out_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  ret = dlist_pop_front(&list, NULL);
+  passed = ret == 0 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_front_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_front_null_out\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_pop_back(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_back_setup\n");
+    return false;
+  }
+
+  int out = -999;
+
+  int ret = dlist_pop_back(NULL, &out);
+  bool passed = ret == -1 && out == -999;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_pop_back(&list, &out);
+  passed =
+      ret == -1 && out == -999 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_empty\n");
+    goto cleanup;
+  }
+
+  int first = 10;
+  int second = 20;
+
+  if (dlist_push_back(&list, &first) != 0 ||
+      dlist_push_back(&list, &second) != 0) {
+    fprintf(stderr, "FAIL: pop_back_nonempty_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct dlist_node *old_head = list.head;
+
+  ret = dlist_pop_back(&list, &out);
+  passed = ret == 0 &&
+           out == 20 &&
+           dlist_is_in_singleton_state(&list, sizeof(int)) &&
+           list.tail == old_head;
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_nonempty\n");
+    goto cleanup;
+  }
+
+  out = -999;
+
+  ret = dlist_pop_back(&list, &out);
+  passed = ret == 0 && out == 10 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_singleton\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_singleton\n");
+    goto cleanup;
+  }
+
+  if (dlist_push_back(&list, &first) != 0) {
+    fprintf(stderr, "FAIL: pop_back_null_out_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  ret = dlist_pop_back(&list, NULL);
+  passed = ret == 0 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pop_back_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: pop_back_null_out\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_clear(void) {
+  bool all_passed = true;
+
+  dlist_clear(NULL);
+  printf("PASS: clear_null\n");
+
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: clear_setup\n");
+    return false;
+  }
+
+  dlist_clear(&list);
+  bool passed = dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_empty\n");
+    goto cleanup;
+  }
+
+  int first = 10;
+  int second = 20;
+
+  if (dlist_push_back(&list, &first) != 0 ||
+      dlist_push_back(&list, &second) != 0) {
+    fprintf(stderr, "FAIL: clear_nonempty_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  dlist_clear(&list);
+  passed = dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_nonempty\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_nonempty\n");
+    goto cleanup;
+  }
+
+  int value = 42;
+  int out = -999;
+
+  if (dlist_push_back(&list, &value) != 0) {
+    fprintf(stderr, "FAIL: clear_reuse_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  int ret = dlist_pop_front(&list, &out);
+  passed = ret == 0 && out == 42 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: clear_reuse\n");
+  } else {
+    fprintf(stderr, "FAIL: clear_reuse\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+/* Mixed operations */
+static bool test_dlist_forward_order(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: forward_setup\n");
+    return false;
+  }
+
+  const int values[] = {10, 20, 30, 40};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    int ret = dlist_push_back(&list, &values[i]);
+
+    if (ret != 0 || dlist_size(&list) != i + 1) {
+      fprintf(stderr, "FAIL: forward_push_%d\n", values[i]);
+      all_passed = false;
+      goto cleanup;
+    }
+
+    printf("PASS: forward_push_%d\n", values[i]);
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    int out = -999;
+    int expected = values[i];
+
+    int ret = dlist_pop_front(&list, &out);
+
+    bool passed = ret == 0 && out == expected && list.size == count - i - 1;
+
+    all_passed &= passed;
+
+    if (passed) {
+      printf("PASS: forward_pop_%d\n", expected);
+    } else {
+      fprintf(stderr, "FAIL: forward_pop_%d\n", expected);
+      goto cleanup;
+    }
+  }
+
+  if (!dlist_is_in_empty_state(&list, sizeof(int))) {
+    fprintf(stderr, "FAIL: forward_final_state\n");
+    all_passed = false;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_reverse_order(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: reverse_setup\n");
+    return false;
+  }
+
+  const int values[] = {10, 20, 30, 40};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    int ret = dlist_push_back(&list, &values[i]);
+
+    if (ret != 0 || dlist_size(&list) != i + 1) {
+      fprintf(stderr, "FAIL: reverse_push_%d\n", values[i]);
+      all_passed = false;
+      goto cleanup;
+    }
+
+    printf("PASS: reverse_push_%d\n", values[i]);
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    int out = -999;
+    int expected = values[count - i - 1];
+
+    int ret = dlist_pop_back(&list, &out);
+
+    bool passed = ret == 0 && out == expected && list.size == count - i - 1;
+
+    all_passed &= passed;
+
+    if (passed) {
+      printf("PASS: reverse_pop_%d\n", expected);
+    } else {
+      fprintf(stderr, "FAIL: reverse_pop_%d\n", expected);
+      goto cleanup;
+    }
+  }
+
+  if (!dlist_is_in_empty_state(&list, sizeof(int))) {
+    fprintf(stderr, "FAIL: reverse_final_state\n");
+    all_passed = false;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_mixed_operation(void) {
+  enum dlist_operation {
+    PUSH_FRONT,
+    PUSH_BACK,
+    POP_FRONT,
+    POP_BACK,
+  };
+
+  struct dlist_operation_step {
+    enum dlist_operation operation;
+    int value;
+    size_t expected_size;
+  };
+
+  const struct dlist_operation_step steps[] = {
+      {PUSH_BACK, 20, 1}, {PUSH_FRONT, 10, 2}, {PUSH_BACK, 30, 3},
+      {PUSH_FRONT, 5, 4}, {POP_FRONT, 5, 3},   {POP_BACK, 30, 2},
+      {PUSH_BACK, 40, 3}, {PUSH_FRONT, 1, 4},  {POP_BACK, 40, 3},
+      {POP_FRONT, 1, 2},  {POP_BACK, 20, 1},   {POP_FRONT, 10, 0},
+  };
+
+  const size_t count = sizeof(steps) / sizeof(steps[0]);
+
+  bool all_passed = true;
+
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: mixed_setup\n");
+    return false;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    const struct dlist_operation_step *step = &steps[i];
+
+    int out = -999;
+    int ret = -1;
+
+    switch (step->operation) {
+    case PUSH_FRONT:
+      ret = dlist_push_front(&list, &step->value);
+      break;
+    case PUSH_BACK:
+      ret = dlist_push_back(&list, &step->value);
+      break;
+    case POP_FRONT:
+      ret = dlist_pop_front(&list, &out);
+      break;
+    case POP_BACK:
+      ret = dlist_pop_back(&list, &out);
+      break;
+    default:
+      break;
+    }
+
+    bool passed = ret == 0 && dlist_size(&list) == step->expected_size;
+    if (step->operation == POP_FRONT || step->operation == POP_BACK) {
+      passed &= out == step->value;
+    }
+
+    if (step->expected_size == 0) {
+      passed &= dlist_is_in_empty_state(&list, sizeof(int));
+    } else if (step->expected_size == 1) {
+      passed &= dlist_is_in_singleton_state(&list, sizeof(int));
+    }
+
+    if (passed) {
+      printf("PASS: mixed_step_%zu\n", i + 1);
+    } else {
+      fprintf(stderr, "FAIL: mixed_step_%zu\n", i + 1);
+      all_passed = false;
+      goto cleanup;
+    }
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+/* Generic element types */
+static bool test_dlist_unsigned_char(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(unsigned char)) != 0) {
+    fprintf(stderr, "FAIL: unsigned_char_setup\n");
+    return false;
+  }
+
+  unsigned char value = 0xAB;
+  unsigned char out = 0;
+
+  int ret = dlist_push_front(&list, &value);
+  bool passed =
+      ret == 0 && dlist_is_in_singleton_state(&list, sizeof(unsigned char));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: unsigned_char_push_front\n");
+  } else {
+    fprintf(stderr, "FAIL: unsigned_char_push_front\n");
+    goto cleanup;
+  }
+
+  ret = dlist_pop_back(&list, &out);
+  passed = ret == 0 &&
+           out == value &&
+           dlist_is_in_empty_state(&list, sizeof(unsigned char));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: unsigned_char_pop_back\n");
+  } else {
+    fprintf(stderr, "FAIL: unsigned_char_pop_back\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_double(void) {
+  bool all_passed = true;
+  struct dlist list;
+  if (dlist_init(&list, sizeof(double)) != 0) {
+    fprintf(stderr, "FAIL: double_setup\n");
+    return false;
+  }
+
+  double value = 3.25;
+  double out = 0.0;
+
+  int ret = dlist_push_back(&list, &value);
+  bool passed = ret == 0 && dlist_is_in_singleton_state(&list, sizeof(double));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_push_back\n");
+  } else {
+    fprintf(stderr, "FAIL: double_push_back\n");
+    goto cleanup;
+  }
+
+  ret = dlist_pop_front(&list, &out);
+  passed = ret == 0 &&
+           out == value &&
+           dlist_is_in_empty_state(&list, sizeof(double));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_pop_front\n");
+  } else {
+    fprintf(stderr, "FAIL: double_pop_front\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_struct(void) {
+  struct point {
+    double x;
+    double y;
+  };
+
+  bool all_passed = true;
+
+  struct dlist list;
+  if (dlist_init(&list, sizeof(struct point)) != 0) {
+    fprintf(stderr, "FAIL: struct_setup\n");
+    return false;
+  }
+
+  struct point value = {
+      .x = 1.25,
+      .y = -9.5,
+  };
+
+  struct point out = {0};
+
+  int ret = dlist_push_back(&list, &value);
+  bool passed =
+      ret == 0 && dlist_is_in_singleton_state(&list, sizeof(struct point));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_push_back\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_push_back\n");
+    goto cleanup;
+  }
+
+  value.x = 0.0;
+  value.y = 0.0;
+
+  ret = dlist_pop_front(&list, &out);
+  passed = ret == 0 &&
+           out.x == 1.25 &&
+           out.y == -9.5 &&
+           dlist_is_in_empty_state(&list, sizeof(struct point));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_pop_front\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_pop_front\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_pointer(void) {
+  bool all_passed = true;
+
+  struct dlist list;
+  if (dlist_init(&list, sizeof(int *)) != 0) {
+    fprintf(stderr, "FAIL: pointer_setup\n");
+    return false;
+  }
+
+  int number = 42;
+  int *value = &number;
+  int *out = NULL;
+
+  int ret = dlist_push_back(&list, &value);
+  bool passed = ret == 0 && dlist_is_in_singleton_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_push_back\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_push_back\n");
+    goto cleanup;
+  }
+
+  number = 100;
+  value = NULL;
+
+  ret = dlist_pop_front(&list, &out);
+  passed = ret == 0 &&
+           out == &number &&
+           *out == 100 &&
+           dlist_is_in_empty_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_pop_front\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_pop_front\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
 int main(void) {
   bool passed = true;
   passed &= test_dlist_init();
+  passed &= test_dlist_destroy();
+
   passed &= test_dlist_size();
   passed &= test_dlist_is_empty();
+
+  passed &= test_dlist_push_front();
+  passed &= test_dlist_push_back();
+  passed &= test_dlist_pop_front();
+  passed &= test_dlist_pop_back();
+  passed &= test_dlist_clear();
+
+  passed &= test_dlist_forward_order();
+  passed &= test_dlist_reverse_order();
+  passed &= test_dlist_mixed_operation();
+
+  passed &= test_dlist_unsigned_char();
+  passed &= test_dlist_double();
+  passed &= test_dlist_struct();
+  passed &= test_dlist_pointer();
 
   if (!passed) {
     return EXIT_FAILURE;
