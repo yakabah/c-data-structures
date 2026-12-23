@@ -10,6 +10,7 @@ A collection of data structures implemented in C11.
 | --- | --- | --- |
 | Vector | Generic | [Design](docs/vector.md), [Header](include/vector.h) |
 | Singly Linked List | Generic | [Design](docs/slist.md), [Header](include/slist.h) |
+| Doubly Linked List | Generic | [Design](docs/dlist.md), [Header](include/dlist.h) |
 
 ## 3. Build and Test
 
