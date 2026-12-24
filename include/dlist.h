@@ -36,6 +36,7 @@ struct dlist_node;
  *   until the list is destroyed.
  * - The list does not provide internal synchronization. The caller must
  *   synchronize concurrent accesses when necessary.
+ * - All element indices are zero-based.
  */
 struct dlist {
   struct dlist_node *head; /**< Pointer to the first node. */
@@ -159,6 +160,45 @@ int dlist_pop_front(struct dlist *list, void *out);
 int dlist_pop_back(struct dlist *list, void *out);
 
 /**
+ * @brief Inserts a copy of the specified element at the specified index.
+ *
+ * An index equal to the list size appends the value.
+ *
+ * @param list The list to modify.
+ * @param index The index at which to insert the element.
+ * @param value A pointer to the element to copy.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, value is NULL, index is greater than the list
+ *            size, list->element_size is zero, the element count would
+ *            overflow, or memory allocation fails.
+ *
+ * @post On success, the list size is increased by one.
+ * @post On failure, the list remains unchanged.
+ *
+ * @note Passing a zero-initialized list results in failure.
+ */
+int dlist_insert(struct dlist *list, size_t index, const void *value);
+
+/**
+ * @brief Removes the element at the specified index.
+ *
+ * @param list The list to modify.
+ * @param index The index of the element to remove.
+ * @param out A pointer to the destination object, or NULL to discard the
+ *            removed value.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL or index is greater than or equal to the
+ *            list size.
+ *
+ * @post On success, the list size is decreased by one.
+ * @post On success, the removed element is copied to out if out is non-NULL.
+ * @post On failure, the list and any non-NULL output object remain unchanged.
+ */
+int dlist_erase(struct dlist *list, size_t index, void *out);
+
+/**
  * @brief Removes all elements from the list.
  *
  * @post The list is empty and retains its element size.
@@ -167,5 +207,64 @@ int dlist_pop_back(struct dlist *list, void *out);
  * @note The list can be reused without reinitialization.
  */
 void dlist_clear(struct dlist *list);
+
+/* Element Access */
+/**
+ * @brief Copies the first element to the destination object.
+ *
+ * @param list The list to access.
+ * @param out A pointer to the destination object.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or the list is empty.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ * @post The list remains unchanged.
+ */
+int dlist_front(const struct dlist *list, void *out);
+
+/**
+ * @brief Copies the last element to the destination object.
+ *
+ * @param list The list to access.
+ * @param out A pointer to the destination object.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or the list is empty.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ * @post The list remains unchanged.
+ */
+int dlist_back(const struct dlist *list, void *out);
+
+/**
+ * @brief Copies the element at the specified index to the destination object.
+ *
+ * @param list The list to access.
+ * @param index The index of the element to retrieve.
+ * @param out A pointer to the destination object.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, out is NULL, or index is out of range.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ * @post The list remains unchanged.
+ */
+int dlist_get(const struct dlist *list, size_t index, void *out);
+
+/**
+ * @brief Replaces the element at the specified index with a copy of value.
+ *
+ * @param list The list to modify.
+ * @param index The index of the element to replace.
+ * @param value A pointer to the replacement element.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, value is NULL, or index is out of range.
+ *
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ * @post The list structure and element count remain unchanged.
+ */
+int dlist_set(struct dlist *list, size_t index, const void *value);
 
 #endif
