@@ -546,6 +546,357 @@ cleanup:
   return all_passed;
 }
 
+static bool test_dlist_insert(void) {
+  bool all_passed = true;
+  struct dlist list = {0};
+
+  int value = 0;
+
+  int ret = dlist_insert(NULL, 0, &value);
+  bool passed = ret == -1;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_null_list\n");
+    goto cleanup;
+  }
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: insert_setup\n");
+    return false;
+  }
+
+  struct dlist zero = {0};
+
+  ret = dlist_insert(&zero, 0, &value);
+  passed = ret == -1 && dlist_is_in_empty_state(&zero, 0);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_zero_initialized\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_zero_initialized\n");
+    goto cleanup;
+  }
+
+  value = 20;
+
+  const int expected_empty[] = {20};
+  const size_t count_empty = sizeof(expected_empty) / sizeof(expected_empty[0]);
+
+  ret = dlist_insert(&list, 0, &value);
+  passed = ret == 0 &&
+           dlist_is_in_singleton_state(&list, sizeof(int)) &&
+           dlist_int_values_equal(&list, expected_empty, count_empty);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_empty\n");
+    goto cleanup;
+  }
+
+  value = 10;
+
+  const int expected_front[] = {10, 20};
+  const size_t count_front = sizeof(expected_front) / sizeof(expected_front[0]);
+
+  struct dlist_node *old_head = list.head;
+  struct dlist_node *old_tail = list.tail;
+
+  ret = dlist_insert(&list, 0, &value);
+  passed = ret == 0 &&
+           list.head != old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, expected_front, count_front);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_front\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_front\n");
+    goto cleanup;
+  }
+
+  value = 40;
+
+  const int expected_back[] = {10, 20, 40};
+  const size_t count_back = sizeof(expected_back) / sizeof(expected_back[0]);
+
+  old_head = list.head;
+  old_tail = list.tail;
+
+  ret = dlist_insert(&list, list.size, &value);
+  passed = ret == 0 &&
+           list.head == old_head &&
+           list.tail != old_tail &&
+           dlist_int_values_equal(&list, expected_back, count_back);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_back\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_back\n");
+    goto cleanup;
+  }
+
+  value = 30;
+
+  const int expected_middle[] = {10, 20, 30, 40};
+  const size_t count_middle =
+      sizeof(expected_middle) / sizeof(expected_middle[0]);
+
+  old_head = list.head;
+  old_tail = list.tail;
+
+  ret = dlist_insert(&list, 2, &value);
+  passed = ret == 0 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, expected_middle, count_middle);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_middle\n");
+    goto cleanup;
+  }
+
+  old_head = list.head;
+  old_tail = list.tail;
+
+  ret = dlist_insert(&list, 0, NULL);
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, expected_middle, count_middle);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_null_value\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_null_value\n");
+    goto cleanup;
+  }
+
+  ret = dlist_insert(&list, list.size + 1, &value);
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, expected_middle, count_middle);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_out_of_range\n");
+    goto cleanup;
+  }
+
+  ret = dlist_insert(&list, SIZE_MAX, &value);
+  passed = ret == -1 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, expected_middle, count_middle);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: insert_max_index\n");
+  } else {
+    fprintf(stderr, "FAIL: insert_max_index\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
+static bool test_dlist_erase(void) {
+  bool all_passed = true;
+  struct dlist list = {0};
+
+  int out = -999;
+
+  int ret = dlist_erase(NULL, 0, &out);
+  bool passed = ret == -1 && out == -999;
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_null_list\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_null_list\n");
+    goto cleanup;
+  }
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: erase_setup\n");
+    return false;
+  }
+
+  ret = dlist_erase(&list, 0, &out);
+  passed =
+      ret == -1 && out == -999 && dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_empty\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_empty\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30, 40, 50};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: erase_setup\n");
+      all_passed = false;
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *old_head = list.head;
+  struct dlist_node *old_tail = list.tail;
+
+  ret = dlist_erase(&list, list.size, &out);
+  passed = ret == -1 &&
+           out == -999 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_out_of_range\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_out_of_range\n");
+    goto cleanup;
+  }
+
+  ret = dlist_erase(&list, SIZE_MAX, &out);
+  passed = ret == -1 &&
+           out == -999 &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, values, count);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_max_index\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_max_index\n");
+    goto cleanup;
+  }
+
+  const int expected_middle[] = {10, 20, 40, 50};
+  const size_t count_middle =
+      sizeof(expected_middle) / sizeof(expected_middle[0]);
+  int expected = 30;
+
+  old_head = list.head;
+  old_tail = list.tail;
+
+  ret = dlist_erase(&list, 2, &out);
+  passed = ret == 0 &&
+           out == expected &&
+           list.head == old_head &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, expected_middle, count_middle);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_middle\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_middle\n");
+    goto cleanup;
+  }
+
+  const int expected_front[] = {20, 40, 50};
+  const size_t count_front = sizeof(expected_front) / sizeof(expected_front[0]);
+  expected = 10;
+
+  old_tail = list.tail;
+
+  ret = dlist_erase(&list, 0, &out);
+  passed = ret == 0 &&
+           out == expected &&
+           list.tail == old_tail &&
+           dlist_int_values_equal(&list, expected_front, count_front);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_front\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_front\n");
+    goto cleanup;
+  }
+
+  const int expected_back[] = {20, 40};
+  const size_t count_back = sizeof(expected_back) / sizeof(expected_back[0]);
+  expected = 50;
+
+  old_head = list.head;
+
+  ret = dlist_erase(&list, list.size - 1, &out);
+  passed = ret == 0 &&
+           out == expected &&
+           list.head == old_head &&
+           dlist_int_values_equal(&list, expected_back, count_back);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_back\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_back\n");
+    goto cleanup;
+  }
+
+  const int expected_null_out[] = {40};
+  const size_t count_null_out =
+      sizeof(expected_null_out) / sizeof(expected_null_out[0]);
+
+  old_tail = list.tail;
+
+  ret = dlist_erase(&list, 0, NULL);
+  passed = ret == 0 &&
+           list.tail == old_tail &&
+           dlist_is_in_singleton_state(&list, sizeof(int)) &&
+           dlist_int_values_equal(&list, expected_null_out, count_null_out);
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_null_out\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_null_out\n");
+    goto cleanup;
+  }
+
+  expected = 40;
+
+  ret = dlist_erase(&list, 0, &out);
+  passed = ret == 0 &&
+           out == expected &&
+           dlist_is_in_empty_state(&list, sizeof(int));
+  all_passed &= passed;
+
+  if (passed) {
+    printf("PASS: erase_singleton\n");
+  } else {
+    fprintf(stderr, "FAIL: erase_singleton\n");
+    goto cleanup;
+  }
+
+cleanup:
+  dlist_destroy(&list);
+  return all_passed;
+}
+
 static bool test_dlist_clear(void) {
   bool all_passed = true;
 
@@ -1301,6 +1652,31 @@ static bool test_dlist_unsigned_char(void) {
     goto cleanup;
   }
 
+  out = 0;
+
+  ret = dlist_insert(&list, 0, &value);
+  passed =
+      ret == 0 && dlist_is_in_singleton_state(&list, sizeof(unsigned char));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: unsigned_char_insert\n");
+  } else {
+    fprintf(stderr, "FAIL: unsigned_char_insert\n");
+    goto cleanup;
+  }
+
+  ret = dlist_erase(&list, 0, &out);
+  passed = ret == 0 &&
+           out == value &&
+           dlist_is_in_empty_state(&list, sizeof(unsigned char));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: unsigned_char_erase\n");
+  } else {
+    fprintf(stderr, "FAIL: unsigned_char_erase\n");
+    goto cleanup;
+  }
+
 cleanup:
   dlist_destroy(&list);
   return all_passed;
@@ -1336,6 +1712,30 @@ static bool test_dlist_double(void) {
     printf("PASS: double_pop_front\n");
   } else {
     fprintf(stderr, "FAIL: double_pop_front\n");
+    goto cleanup;
+  }
+
+  out = 0.0;
+
+  ret = dlist_insert(&list, 0, &value);
+  passed = ret == 0 && dlist_is_in_singleton_state(&list, sizeof(double));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_insert\n");
+  } else {
+    fprintf(stderr, "FAIL: double_insert\n");
+    goto cleanup;
+  }
+
+  ret = dlist_erase(&list, 0, &out);
+  passed = ret == 0 &&
+           out == value &&
+           dlist_is_in_empty_state(&list, sizeof(double));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_erase\n");
+  } else {
+    fprintf(stderr, "FAIL: double_erase\n");
     goto cleanup;
   }
 
@@ -1392,6 +1792,38 @@ static bool test_dlist_struct(void) {
     goto cleanup;
   }
 
+  value = (struct point){
+      .x = 1.25,
+      .y = -9.5,
+  };
+
+  out = (struct point){0};
+
+  ret = dlist_insert(&list, 0, &value);
+  passed = ret == 0 && dlist_is_in_singleton_state(&list, sizeof(struct point));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_insert\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_insert\n");
+    goto cleanup;
+  }
+
+  value = (struct point){0};
+
+  ret = dlist_erase(&list, 0, &out);
+  passed = ret == 0 &&
+           out.x == 1.25 &&
+           out.y == -9.5 &&
+           dlist_is_in_empty_state(&list, sizeof(struct point));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_erase\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_erase\n");
+    goto cleanup;
+  }
+
 cleanup:
   dlist_destroy(&list);
   return all_passed;
@@ -1436,6 +1868,36 @@ static bool test_dlist_pointer(void) {
     goto cleanup;
   }
 
+  number = 42;
+  value = &number;
+  out = NULL;
+
+  ret = dlist_insert(&list, 0, &value);
+  passed = ret == 0 && dlist_is_in_singleton_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_insert\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_insert\n");
+    goto cleanup;
+  }
+
+  number = 100;
+  value = NULL;
+
+  ret = dlist_erase(&list, 0, &out);
+  passed = ret == 0 &&
+           out == &number &&
+           *out == 100 &&
+           dlist_is_in_empty_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_erase\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_erase\n");
+    goto cleanup;
+  }
+
 cleanup:
   dlist_destroy(&list);
   return all_passed;
@@ -1453,7 +1915,10 @@ int main(void) {
   passed &= test_dlist_push_back();
   passed &= test_dlist_pop_front();
   passed &= test_dlist_pop_back();
+  passed &= test_dlist_insert();
+  passed &= test_dlist_erase();
   passed &= test_dlist_clear();
+
   passed &= test_dlist_front();
   passed &= test_dlist_back();
   passed &= test_dlist_get();
