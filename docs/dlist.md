@@ -1,6 +1,6 @@
 # Doubly Linked List
 
-Version: v0.1
+Version: v0.2
 
 ## 1. Overview
 
@@ -9,7 +9,10 @@ A generic doubly linked list implementation written in C11.
 Each list stores elements of the same type and fixed size.
 The element size is specified at initialization, and elements are copied by value.
 
-It provides constant-time insertion and removal at both ends for a fixed element size, along with state queries and lifecycle management.
+It provides constant-time insertion and removal at both ends for a fixed element size,
+along with state queries and lifecycle management.
+
+It also supports element access, insertion, removal, and replacement by index.
 
 ## 2. Design
 
@@ -31,6 +34,8 @@ element_size = sizeof(int)
 - The list tracks the number of elements.
 - The element size is stored once in the list and shared by all nodes.
 - The node structure is private to the implementation.
+- All element indices are zero-based.
+- Index-based traversal starts from either `head` or `tail`, whichever is closer to the target index.
 
 ### Invariants
 
@@ -68,9 +73,17 @@ element_size = sizeof(int)
 | `dlist_push_back` | Insert at the back. | O(1) |
 | `dlist_pop_front` | Remove and optionally retrieve the first element. | O(1) |
 | `dlist_pop_back` | Remove and optionally retrieve the last element. | O(1) |
+| `dlist_insert` | Insert at the specified index. | O(n) |
+| `dlist_erase` | Remove and optionally retrieve the element at the specified index. | O(n) |
 | `dlist_clear` | Remove all elements while retaining the element size. | O(n) |
+| `dlist_front` | Retrieve the first element without removing it. | O(1) |
+| `dlist_back` | Retrieve the last element without removing it. | O(1) |
+| `dlist_get` | Retrieve the element at the specified index. | O(n) |
+| `dlist_set` | Replace the element at the specified index. | O(n) |
 
 Time complexities are given for the worst case, where `n` is the number of elements and the element size is treated as constant.
+
+Insertion and removal at either end using `dlist_insert` and `dlist_erase` take O(1) time.
 
 The list requires O(n) storage, and all operations use O(1) auxiliary space.
 
@@ -97,31 +110,32 @@ int main(void) {
 
   int status = EXIT_FAILURE;
 
-  if (dlist_push_back(&list, &(int){20}) != 0 ||
-      dlist_push_front(&list, &(int){10}) != 0 ||
-      dlist_push_back(&list, &(int){30}) != 0) {
+  if (dlist_push_back(&list, &(int){10}) != 0 ||
+      dlist_push_back(&list, &(int){30}) != 0 ||
+      dlist_insert(&list, 1, &(int){20}) != 0 ||
+      dlist_set(&list, 1, &(int){25}) != 0) {
     goto cleanup;
   }
 
-  int value = 0;
+  int out = 0;
 
-  if (dlist_pop_front(&list, &value) != 0) {
+  if (dlist_erase(&list, 0, &out) != 0) {
     goto cleanup;
   }
 
-  printf("%d\n", value);
+  printf("%d\n", out);
 
-  if (dlist_pop_back(&list, &value) != 0) {
+  if (dlist_front(&list, &out) != 0) {
     goto cleanup;
   }
 
-  printf("%d\n", value);
+  printf("%d\n", out);
 
-  if (dlist_pop_back(&list, &value) != 0) {
+  if (dlist_back(&list, &out) != 0) {
     goto cleanup;
   }
 
-  printf("%d\n", value);
+  printf("%d\n", out);
 
   status = EXIT_SUCCESS;
 
@@ -135,6 +149,6 @@ Expected output:
 
 ```text
 10
+25
 30
-20
 ```
