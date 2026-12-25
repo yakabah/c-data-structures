@@ -350,3 +350,57 @@ int dlist_set(struct dlist *list, size_t index, const void *value) {
 
   return 0;
 }
+
+/* Iteration */
+struct dlist_node *dlist_begin(const struct dlist *list) {
+  return list == NULL ? NULL : list->head;
+}
+
+struct dlist_node *dlist_end(const struct dlist *list) {
+  (void)list;
+  return NULL;
+}
+
+struct dlist_node *dlist_next(const struct dlist_node *node) {
+  return node == NULL ? NULL : node->next;
+}
+
+struct dlist_node *dlist_rbegin(const struct dlist *list) {
+  return list == NULL ? NULL : list->tail;
+}
+
+struct dlist_node *dlist_rend(const struct dlist *list) {
+  (void)list;
+  return NULL;
+}
+
+struct dlist_node *dlist_prev(const struct dlist_node *node) {
+  return node == NULL ? NULL : node->prev;
+}
+
+/* Node Access */
+struct dlist_node *dlist_node_at(const struct dlist *list, size_t index) {
+  return find_node_at(list, index);
+}
+
+int dlist_node_get(const struct dlist *list, const struct dlist_node *node,
+                   void *out) {
+  if (list == NULL || node == NULL || out == NULL) {
+    return -1;
+  }
+
+  memcpy(out, node->data, list->element_size);
+
+  return 0;
+}
+
+int dlist_node_set(struct dlist *list, struct dlist_node *node,
+                   const void *value) {
+  if (list == NULL || node == NULL || value == NULL) {
+    return -1;
+  }
+
+  memcpy(node->data, value, list->element_size);
+
+  return 0;
+}

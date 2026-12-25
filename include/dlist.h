@@ -37,6 +37,14 @@ struct dlist_node;
  * - The list does not provide internal synchronization. The caller must
  *   synchronize concurrent accesses when necessary.
  * - All element indices are zero-based.
+ * - Node pointers returned by this API are non-owning references.
+ * - The caller must not free nodes directly.
+ * - A non-NULL node argument must refer to a valid node.
+ * - If both list and node are non-NULL, node must belong to list.
+ * - Inserting or replacing elements does not invalidate existing node pointers.
+ * - Removing an element invalidates only pointers to the removed node.
+ * - Clearing or destroying the list invalidates pointers to all nodes owned by
+ *   that list.
  */
 struct dlist {
   struct dlist_node *head; /**< Pointer to the first node. */
@@ -266,5 +274,81 @@ int dlist_get(const struct dlist *list, size_t index, void *out);
  * @post The list structure and element count remain unchanged.
  */
 int dlist_set(struct dlist *list, size_t index, const void *value);
+
+/* Iteration */
+/**
+ * @brief Returns the first node, or NULL if list is NULL or empty.
+ */
+struct dlist_node *dlist_begin(const struct dlist *list);
+
+/**
+ * @brief Returns the end marker for forward traversal.
+ *
+ * @return Always NULL.
+ */
+struct dlist_node *dlist_end(const struct dlist *list);
+
+/**
+ * @brief Returns the next node, or NULL if node is NULL or the last node.
+ */
+struct dlist_node *dlist_next(const struct dlist_node *node);
+
+/**
+ * @brief Returns the last node, or NULL if list is NULL or empty.
+ */
+struct dlist_node *dlist_rbegin(const struct dlist *list);
+
+/**
+ * @brief Returns the end marker for reverse traversal.
+ *
+ * @return Always NULL.
+ */
+struct dlist_node *dlist_rend(const struct dlist *list);
+
+/**
+ * @brief Returns the previous node, or NULL if node is NULL or the first node.
+ */
+struct dlist_node *dlist_prev(const struct dlist_node *node);
+
+/* Node Access */
+/**
+ * @brief Returns the node at the specified index, or NULL if list is NULL or
+ *        index is out of range.
+ */
+struct dlist_node *dlist_node_at(const struct dlist *list, size_t index);
+
+/**
+ * @brief Copies the element stored in the specified node to the destination
+ *        object.
+ *
+ * @param list The list to access.
+ * @param node The node from which to retrieve the element.
+ * @param out A pointer to the destination object.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, node is NULL, or out is NULL.
+ *
+ * @post On failure, the output object remains unchanged if out is non-NULL.
+ * @post The list remains unchanged.
+ */
+int dlist_node_get(const struct dlist *list, const struct dlist_node *node,
+                   void *out);
+
+/**
+ * @brief Replaces the element stored in the specified node with a copy of
+ *        value.
+ *
+ * @param list The list to modify.
+ * @param node The node to modify.
+ * @param value A pointer to the replacement element.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, node is NULL, or value is NULL.
+ *
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ * @post The list structure and element count remain unchanged.
+ */
+int dlist_node_set(struct dlist *list, struct dlist_node *node,
+                   const void *value);
 
 #endif
