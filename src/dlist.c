@@ -74,6 +74,25 @@ static void link_between(struct dlist *list, struct dlist_node *prev,
   list->size++;
 }
 
+static int insert_between(struct dlist *list, struct dlist_node *prev,
+                          struct dlist_node *next, const void *value) {
+  assert(list != NULL);
+
+  if (value == NULL || list->element_size == 0 || list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct dlist_node *node = node_create(list->element_size, value);
+
+  if (node == NULL) {
+    return -1;
+  }
+
+  link_between(list, prev, next, node);
+
+  return 0;
+}
+
 static void unlink_node(struct dlist *list, struct dlist_node *node) {
   assert(list != NULL);
   assert(node != NULL);
@@ -166,41 +185,19 @@ bool dlist_is_empty(const struct dlist *list) {
 
 /* Modifiers */
 int dlist_push_front(struct dlist *list, const void *value) {
-  if (list == NULL ||
-      value == NULL ||
-      list->element_size == 0 ||
-      list->size == SIZE_MAX) {
+  if (list == NULL) {
     return -1;
   }
 
-  struct dlist_node *node = node_create(list->element_size, value);
-
-  if (node == NULL) {
-    return -1;
-  }
-
-  link_between(list, NULL, list->head, node);
-
-  return 0;
+  return insert_between(list, NULL, list->head, value);
 }
 
 int dlist_push_back(struct dlist *list, const void *value) {
-  if (list == NULL ||
-      value == NULL ||
-      list->element_size == 0 ||
-      list->size == SIZE_MAX) {
+  if (list == NULL) {
     return -1;
   }
 
-  struct dlist_node *node = node_create(list->element_size, value);
-
-  if (node == NULL) {
-    return -1;
-  }
-
-  link_between(list, list->tail, NULL, node);
-
-  return 0;
+  return insert_between(list, list->tail, NULL, value);
 }
 
 int dlist_pop_front(struct dlist *list, void *out) {
@@ -212,11 +209,7 @@ int dlist_pop_back(struct dlist *list, void *out) {
 }
 
 int dlist_insert(struct dlist *list, size_t index, const void *value) {
-  if (list == NULL ||
-      value == NULL ||
-      list->element_size == 0 ||
-      list->size == SIZE_MAX ||
-      index > list->size) {
+  if (list == NULL || value == NULL || index > list->size) {
     return -1;
   }
 
@@ -230,15 +223,7 @@ int dlist_insert(struct dlist *list, size_t index, const void *value) {
     prev = next->prev;
   }
 
-  struct dlist_node *node = node_create(list->element_size, value);
-
-  if (node == NULL) {
-    return -1;
-  }
-
-  link_between(list, prev, next, node);
-
-  return 0;
+  return insert_between(list, prev, next, value);
 }
 
 int dlist_erase(struct dlist *list, size_t index, void *out) {
@@ -247,36 +232,20 @@ int dlist_erase(struct dlist *list, size_t index, void *out) {
 
 int dlist_insert_before(struct dlist *list, struct dlist_node *node,
                         const void *value) {
-  if (list == NULL || node == NULL || value == NULL || list->size == SIZE_MAX) {
+  if (list == NULL || node == NULL) {
     return -1;
   }
 
-  struct dlist_node *new_node = node_create(list->element_size, value);
-
-  if (new_node == NULL) {
-    return -1;
-  }
-
-  link_between(list, node->prev, node, new_node);
-
-  return 0;
+  return insert_between(list, node->prev, node, value);
 }
 
 int dlist_insert_after(struct dlist *list, struct dlist_node *node,
                        const void *value) {
-  if (list == NULL || node == NULL || value == NULL || list->size == SIZE_MAX) {
+  if (list == NULL || node == NULL) {
     return -1;
   }
 
-  struct dlist_node *new_node = node_create(list->element_size, value);
-
-  if (new_node == NULL) {
-    return -1;
-  }
-
-  link_between(list, node, node->next, new_node);
-
-  return 0;
+  return insert_between(list, node, node->next, value);
 }
 
 int dlist_erase_node(struct dlist *list, struct dlist_node *node, void *out) {
