@@ -2532,9 +2532,14 @@ static void int_record(const void *element, void *context) {
   ctx->count++;
 }
 
-static void int_noop(const void *element, void *context) {
+static size_t null_context_visits;
+
+static void int_count_null_context(const void *element, void *context) {
   (void)element;
-  (void)context;
+
+  if (context == NULL) {
+    null_context_visits++;
+  }
 }
 
 static bool test_dlist_foreach(void) {
@@ -2603,9 +2608,11 @@ static bool test_dlist_foreach(void) {
     }
   }
 
-  ret = dlist_foreach(&list, int_noop, NULL);
+  null_context_visits = 0;
 
-  if (ret != 0) {
+  ret = dlist_foreach(&list, int_count_null_context, NULL);
+
+  if (ret != 0 || null_context_visits != count) {
     fprintf(stderr, "FAIL: foreach_null_context\n");
     goto cleanup;
   }
@@ -2861,9 +2868,14 @@ static bool test_dlist_concat(void) {
     goto cleanup;
   }
 
+  unsigned char out = 0;
+
   ret = dlist_concat(&dst, &other);
 
   if (ret != -1 ||
+      !dlist_is_in_singleton_state(&other, sizeof(out)) ||
+      dlist_front(&other, &out) != 0 ||
+      out != 0xAB ||
       !dlist_int_values_equal(&dst, dst_values, dst_count) ||
       dst.head != dst_first ||
       dst.tail != dst_second) {
