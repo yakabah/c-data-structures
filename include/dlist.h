@@ -36,8 +36,6 @@ struct dlist_node;
  *   until the list is destroyed.
  * - The list does not provide internal synchronization. The caller must
  *   synchronize concurrent accesses when necessary.
- * - Callbacks must not modify the list or its stored elements, directly or
- *   indirectly.
  * - All element indices are zero-based.
  * - Node pointers returned by this API are non-owning references.
  * - The caller must not free nodes directly.
@@ -47,6 +45,13 @@ struct dlist_node;
  * - Removing an element invalidates only pointers to the removed node.
  * - Clearing or destroying the list invalidates pointers to all nodes owned by
  *   that list.
+ * - Callbacks must not modify the list or its stored elements, directly or
+ *   indirectly.
+ * - Pointers to stored elements passed to callbacks refer to byte storage.
+ *   Callbacks must use memcpy() to copy the stored representation into an
+ *   object of the appropriate type before accessing it as a typed value.
+ * - Pointers to stored elements passed to callbacks must not be retained after
+ *   the callback returns.
  */
 struct dlist {
   struct dlist_node *head; /**< Pointer to the first node. */
