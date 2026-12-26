@@ -25,9 +25,8 @@ static int checked_add_size(size_t a, size_t b, size_t *out) {
 }
 
 static struct dlist_node *node_create(size_t element_size, const void *value) {
-  if (value == NULL || element_size == 0) {
-    return NULL;
-  }
+  assert(element_size > 0);
+  assert(value != NULL);
 
   size_t allocated_size;
   if (checked_add_size(sizeof(struct dlist_node), element_size,
@@ -55,6 +54,8 @@ static void link_between(struct dlist *list, struct dlist_node *prev,
   assert(list != NULL);
   assert(node != NULL);
   assert(list->size < SIZE_MAX);
+  assert((prev != NULL ? prev->next : list->head) == next);
+  assert((next != NULL ? next->prev : list->tail) == prev);
 
   node->prev = prev;
   node->next = next;
@@ -100,6 +101,9 @@ static void unlink_node(struct dlist *list, struct dlist_node *node) {
 
   struct dlist_node *prev = node->prev;
   struct dlist_node *next = node->next;
+
+  assert((prev != NULL ? prev->next : list->head) == node);
+  assert((next != NULL ? next->prev : list->tail) == node);
 
   if (prev != NULL) {
     prev->next = next;
