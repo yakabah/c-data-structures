@@ -522,4 +522,37 @@ int dlist_foreach(const struct dlist *list, dlist_visit_fn visit,
  */
 int dlist_reverse(struct dlist *list);
 
+/**
+ * @brief Appends all nodes from src to the end of dst.
+ *
+ * Ownership of the nodes in src is transferred to dst on success.
+ *
+ * @param dst The destination list.
+ * @param src The source list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If dst or src is NULL, dst equals src, either element size is
+ *            zero, the element sizes differ, or the combined element count
+ *            would overflow.
+ *
+ * @pre If the element sizes match, the caller must ensure that both lists store
+ *      elements of compatible types.
+ *
+ * @post On success, the relative order of elements within each list is
+ *       preserved.
+ * @post On success, src is empty and both lists retain their element sizes.
+ * @post On success, existing node pointers remain valid. Nodes previously
+ *       belonging to src now belong to dst.
+ * @post On failure, dst remains unchanged if dst is non-NULL, and src remains
+ *       unchanged if src is non-NULL.
+ *
+ * @note The element sizes must match even if either or both lists are empty.
+ * @note This function neither allocates nor frees memory.
+ * @note This function does not copy the elements.
+ * @note src can be reused without reinitialization.
+ * @note A zero-initialized list may be passed as either argument and results in
+ *       an error.
+ */
+int dlist_concat(struct dlist *dst, struct dlist *src);
+
 #endif

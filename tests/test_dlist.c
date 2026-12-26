@@ -2739,6 +2739,218 @@ cleanup:
   return success;
 }
 
+static bool test_dlist_concat(void) {
+  bool success = false;
+  struct dlist dst = {0};
+  struct dlist src = {0};
+  struct dlist empty = {0};
+  struct dlist zero = {0};
+  struct dlist other = {0};
+
+  if (dlist_init(&dst, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    goto cleanup;
+  }
+
+  if (dlist_init(&src, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    goto cleanup;
+  }
+
+  if (dlist_init(&empty, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    goto cleanup;
+  }
+
+  if (dlist_init(&other, sizeof(unsigned char)) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    goto cleanup;
+  }
+
+  int ret = dlist_concat(&dst, &src);
+
+  if (ret != 0 ||
+      !dlist_is_in_empty_state(&dst, sizeof(int)) ||
+      !dlist_is_in_empty_state(&src, sizeof(int))) {
+    fprintf(stderr, "FAIL: concat_both_empty\n");
+    goto cleanup;
+  }
+
+  const int dst_values[] = {10, 20};
+  const int src_values[] = {30, 40};
+  const size_t dst_count = sizeof(dst_values) / sizeof(dst_values[0]);
+  const size_t src_count = sizeof(src_values) / sizeof(src_values[0]);
+
+  const int expected[] = {10, 20, 30, 40};
+  const size_t count = sizeof(expected) / sizeof(expected[0]);
+
+  for (size_t i = 0; i < dst_count; i++) {
+    if (dlist_push_back(&dst, &dst_values[i]) != 0) {
+      fprintf(stderr, "FAIL: concat_setup\n");
+      goto cleanup;
+    }
+  }
+
+  for (size_t i = 0; i < src_count; i++) {
+    if (dlist_push_back(&src, &src_values[i]) != 0) {
+      fprintf(stderr, "FAIL: concat_setup\n");
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *dst_first = dlist_begin(&dst);
+  struct dlist_node *dst_second = dlist_next(dst_first);
+
+  struct dlist_node *src_first = dlist_begin(&src);
+  struct dlist_node *src_second = dlist_next(src_first);
+
+  ret = dlist_concat(NULL, &src);
+
+  if (ret != -1 ||
+      !dlist_int_values_equal(&src, src_values, src_count) ||
+      src.head != src_first ||
+      src.tail != src_second) {
+    fprintf(stderr, "FAIL: concat_null_dst\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&dst, NULL);
+
+  if (ret != -1 ||
+      !dlist_int_values_equal(&dst, dst_values, dst_count) ||
+      dst.head != dst_first ||
+      dst.tail != dst_second) {
+    fprintf(stderr, "FAIL: concat_null_src\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&dst, &dst);
+
+  if (ret != -1 ||
+      !dlist_int_values_equal(&dst, dst_values, dst_count) ||
+      dst.head != dst_first ||
+      dst.tail != dst_second) {
+    fprintf(stderr, "FAIL: concat_self\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&zero, &src);
+
+  if (ret != -1 ||
+      !dlist_is_in_empty_state(&zero, 0) ||
+      !dlist_int_values_equal(&src, src_values, src_count) ||
+      src.head != src_first ||
+      src.tail != src_second) {
+    fprintf(stderr, "FAIL: concat_uninitialized_dst\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&dst, &zero);
+
+  if (ret != -1 ||
+      !dlist_is_in_empty_state(&zero, 0) ||
+      !dlist_int_values_equal(&dst, dst_values, dst_count) ||
+      dst.head != dst_first ||
+      dst.tail != dst_second) {
+    fprintf(stderr, "FAIL: concat_uninitialized_src\n");
+    goto cleanup;
+  }
+
+  if (dlist_push_back(&other, &(unsigned char){0xAB}) != 0) {
+    fprintf(stderr, "FAIL: concat_setup\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&dst, &other);
+
+  if (ret != -1 ||
+      !dlist_int_values_equal(&dst, dst_values, dst_count) ||
+      dst.head != dst_first ||
+      dst.tail != dst_second) {
+    fprintf(stderr, "FAIL: concat_size_mismatch\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&empty, &src);
+
+  if (ret != 0 ||
+      !dlist_is_in_empty_state(&src, sizeof(int)) ||
+      !dlist_int_values_equal(&empty, src_values, src_count) ||
+      empty.head != src_first ||
+      empty.tail != src_second) {
+    fprintf(stderr, "FAIL: concat_empty_dst\n");
+    goto cleanup;
+  }
+
+  if (dlist_concat(&src, &empty) != 0) {
+    fprintf(stderr, "FAIL: concat_restore\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&dst, &empty);
+
+  if (ret != 0 ||
+      !dlist_is_in_empty_state(&empty, sizeof(int)) ||
+      !dlist_int_values_equal(&dst, dst_values, dst_count) ||
+      dst.head != dst_first ||
+      dst.tail != dst_second) {
+    fprintf(stderr, "FAIL: concat_empty_src\n");
+    goto cleanup;
+  }
+
+  ret = dlist_concat(&dst, &src);
+
+  if (ret != 0 ||
+      !dlist_int_values_equal(&dst, expected, count) ||
+      !dlist_is_in_empty_state(&src, sizeof(int)) ||
+      dst.head != dst_first ||
+      dst.tail != src_second ||
+      dlist_prev(dst_first) != NULL ||
+      dlist_next(dst_first) != dst_second ||
+      dlist_prev(dst_second) != dst_first ||
+      dlist_next(dst_second) != src_first ||
+      dlist_prev(src_first) != dst_second ||
+      dlist_next(src_first) != src_second ||
+      dlist_prev(src_second) != src_first ||
+      dlist_next(src_second) != NULL) {
+    fprintf(stderr, "FAIL: concat_nonempty\n");
+    goto cleanup;
+  }
+
+  const int expected_reuse[] = {99};
+
+  ret = dlist_push_back(&src, &(int){99});
+
+  if (ret != 0 ||
+      !dlist_is_in_singleton_state(&src, sizeof(int)) ||
+      !dlist_int_values_equal(&src, expected_reuse, 1) ||
+      !dlist_int_values_equal(&dst, expected, count) ||
+      dst.head != dst_first ||
+      dst.tail != src_second ||
+      dlist_prev(dst_first) != NULL ||
+      dlist_next(dst_first) != dst_second ||
+      dlist_prev(dst_second) != dst_first ||
+      dlist_next(dst_second) != src_first ||
+      dlist_prev(src_first) != dst_second ||
+      dlist_next(src_first) != src_second ||
+      dlist_prev(src_second) != src_first ||
+      dlist_next(src_second) != NULL) {
+    fprintf(stderr, "FAIL: concat_reuse\n");
+    goto cleanup;
+  }
+
+  printf("PASS: concat\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&dst);
+  dlist_destroy(&src);
+  dlist_destroy(&empty);
+  dlist_destroy(&other);
+  return success;
+}
+
 /* Mixed operations */
 static bool test_dlist_forward_order(void) {
   bool all_passed = true;
@@ -3527,6 +3739,7 @@ int main(void) {
   passed &= test_dlist_foreach();
 
   passed &= test_dlist_reverse();
+  passed &= test_dlist_concat();
 
   passed &= test_dlist_forward_order();
   passed &= test_dlist_reverse_order();

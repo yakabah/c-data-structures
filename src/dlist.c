@@ -524,3 +524,34 @@ int dlist_reverse(struct dlist *list) {
 
   return 0;
 }
+
+int dlist_concat(struct dlist *dst, struct dlist *src) {
+  if (dst == NULL ||
+      src == NULL ||
+      dst == src ||
+      dst->element_size == 0 ||
+      src->element_size == 0 ||
+      dst->element_size != src->element_size ||
+      src->size > SIZE_MAX - dst->size) {
+    return -1;
+  }
+
+  if (dlist_is_empty(src)) {
+    return 0;
+  }
+
+  if (dlist_is_empty(dst)) {
+    *dst = *src;
+  } else {
+    dst->tail->next = src->head;
+    src->head->prev = dst->tail;
+    dst->tail = src->tail;
+    dst->size += src->size;
+  }
+
+  *src = (struct dlist){
+      .element_size = src->element_size,
+  };
+
+  return 0;
+}
