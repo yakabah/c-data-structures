@@ -224,6 +224,7 @@ int dlist_insert(struct dlist *list, size_t index, const void *value) {
     prev = list->tail;
   } else {
     next = find_node_at(list, index);
+    assert(next != NULL);
     prev = next->prev;
   }
 
