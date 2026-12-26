@@ -46,6 +46,38 @@ static bool dlist_int_values_equal(const struct dlist *list,
   return true;
 }
 
+static bool dlist_links_match(const struct dlist *list,
+                              struct dlist_node *const expected[],
+                              size_t count) {
+  if (list == NULL || list->size != count) {
+    return false;
+  }
+
+  if (count == 0) {
+    return list->head == NULL && list->tail == NULL;
+  }
+
+  if (expected == NULL ||
+      list->head != expected[0] ||
+      list->tail != expected[count - 1]) {
+    return false;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    const struct dlist_node *current = expected[i];
+    const struct dlist_node *prev = i == 0 ? NULL : expected[i - 1];
+    const struct dlist_node *next = i == count - 1 ? NULL : expected[i + 1];
+
+    if (current == NULL ||
+        dlist_prev(current) != prev ||
+        dlist_next(current) != next) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 /* Lifecycle */
 static bool test_dlist_init(void) {
   bool all_passed = true;
@@ -2701,20 +2733,14 @@ static bool test_dlist_reverse(void) {
   struct dlist_node *third = dlist_next(second);
   struct dlist_node *fourth = dlist_next(third);
 
+  struct dlist_node *const original_nodes[] = {first, second, third, fourth};
+  struct dlist_node *const reversed_nodes[] = {fourth, third, second, first};
+
   ret = dlist_reverse(&list);
 
   if (ret != 0 ||
       !dlist_int_values_equal(&list, reversed, count) ||
-      list.head != fourth ||
-      list.tail != first ||
-      dlist_prev(fourth) != NULL ||
-      dlist_next(fourth) != third ||
-      dlist_prev(third) != fourth ||
-      dlist_next(third) != second ||
-      dlist_prev(second) != third ||
-      dlist_next(second) != first ||
-      dlist_prev(first) != second ||
-      dlist_next(first) != NULL) {
+      !dlist_links_match(&list, reversed_nodes, count)) {
     fprintf(stderr, "FAIL: reverse_nonempty\n");
     goto cleanup;
   }
@@ -2723,16 +2749,7 @@ static bool test_dlist_reverse(void) {
 
   if (ret != 0 ||
       !dlist_int_values_equal(&list, values, count) ||
-      list.head != first ||
-      list.tail != fourth ||
-      dlist_prev(fourth) != third ||
-      dlist_next(fourth) != NULL ||
-      dlist_prev(third) != second ||
-      dlist_next(third) != fourth ||
-      dlist_prev(second) != first ||
-      dlist_next(second) != third ||
-      dlist_prev(first) != NULL ||
-      dlist_next(first) != second) {
+      !dlist_links_match(&list, original_nodes, count)) {
     fprintf(stderr, "FAIL: reverse_twice\n");
     goto cleanup;
   }
@@ -2810,6 +2827,9 @@ static bool test_dlist_concat(void) {
 
   struct dlist_node *src_first = dlist_begin(&src);
   struct dlist_node *src_second = dlist_next(src_first);
+
+  struct dlist_node *const joined_nodes[] = {dst_first, dst_second, src_first,
+                                             src_second};
 
   ret = dlist_concat(NULL, &src);
 
@@ -2915,16 +2935,7 @@ static bool test_dlist_concat(void) {
   if (ret != 0 ||
       !dlist_int_values_equal(&dst, expected, count) ||
       !dlist_is_in_empty_state(&src, sizeof(int)) ||
-      dst.head != dst_first ||
-      dst.tail != src_second ||
-      dlist_prev(dst_first) != NULL ||
-      dlist_next(dst_first) != dst_second ||
-      dlist_prev(dst_second) != dst_first ||
-      dlist_next(dst_second) != src_first ||
-      dlist_prev(src_first) != dst_second ||
-      dlist_next(src_first) != src_second ||
-      dlist_prev(src_second) != src_first ||
-      dlist_next(src_second) != NULL) {
+      !dlist_links_match(&dst, joined_nodes, count)) {
     fprintf(stderr, "FAIL: concat_nonempty\n");
     goto cleanup;
   }
@@ -2937,16 +2948,7 @@ static bool test_dlist_concat(void) {
       !dlist_is_in_singleton_state(&src, sizeof(int)) ||
       !dlist_int_values_equal(&src, expected_reuse, 1) ||
       !dlist_int_values_equal(&dst, expected, count) ||
-      dst.head != dst_first ||
-      dst.tail != src_second ||
-      dlist_prev(dst_first) != NULL ||
-      dlist_next(dst_first) != dst_second ||
-      dlist_prev(dst_second) != dst_first ||
-      dlist_next(dst_second) != src_first ||
-      dlist_prev(src_first) != dst_second ||
-      dlist_next(src_first) != src_second ||
-      dlist_prev(src_second) != src_first ||
-      dlist_next(src_second) != NULL) {
+      !dlist_links_match(&dst, joined_nodes, count)) {
     fprintf(stderr, "FAIL: concat_reuse\n");
     goto cleanup;
   }
