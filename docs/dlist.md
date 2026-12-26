@@ -1,6 +1,6 @@
 # Doubly Linked List
 
-Version: v0.2
+Version: v0.3
 
 ## 1. Overview
 
@@ -9,10 +9,10 @@ A generic doubly linked list implementation written in C11.
 Each list stores elements of the same type and fixed size.
 The element size is specified at initialization, and elements are copied by value.
 
-It provides constant-time insertion and removal at both ends for a fixed element size,
-along with state queries and lifecycle management.
+It provides constant-time insertion and removal at both ends for a fixed element size.
 
-It also supports element access, insertion, removal, and replacement by index.
+It also supports state queries, index-based and node-based operations,
+bidirectional traversal, search, reversal, and concatenation.
 
 ## 2. Design
 
@@ -57,9 +57,25 @@ element_size = sizeof(int)
 - The list owns all its nodes.
 - All owned nodes are released when the list is destroyed or cleared.
 - Copying the list structure does not duplicate its nodes and must not be used to create another owner.
+- Node pointers returned by the API are non-owning references.
+- Insertion, element replacement, and reversal preserve existing node pointers.
+- Removing a node invalidates pointers to that node.
+- Clearing or destroying the list invalidates all pointers to its nodes.
+- Concatenation transfers ownership of the source nodes to the destination list without copying or reallocating them.
+- Existing node pointers remain valid after concatenation.
 - Elements are copied by value using `memcpy()`.
 - For pointer elements, only the pointer value is copied.
 - The caller is responsible for managing resources referenced by stored elements.
+
+### Callbacks
+
+- `dlist_find` uses an equality callback to compare elements.
+- `dlist_find_if` uses a predicate callback to test elements against a condition.
+- `dlist_foreach` invokes a visitor callback for each element.
+- Predicate and visitor callbacks accept a caller-supplied context pointer.
+- Stored elements are represented as byte arrays. Callbacks must use `memcpy()` to copy the data into appropriately typed objects before accessing their values.
+- Callbacks must not modify the list or its stored elements, directly or indirectly.
+- Pointers to stored elements passed to callbacks must not be retained after the callback returns.
 
 ## 3. Operations
 
@@ -75,11 +91,28 @@ element_size = sizeof(int)
 | `dlist_pop_back` | Remove and optionally retrieve the last element. | O(1) |
 | `dlist_insert` | Insert at the specified index. | O(n) |
 | `dlist_erase` | Remove and optionally retrieve the element at the specified index. | O(n) |
+| `dlist_insert_before` | Insert immediately before the specified node. | O(1) |
+| `dlist_insert_after` | Insert immediately after the specified node. | O(1) |
+| `dlist_erase_node` | Remove and optionally retrieve the element at the specified node. | O(1) |
 | `dlist_clear` | Remove all elements while retaining the element size. | O(n) |
 | `dlist_front` | Retrieve the first element without removing it. | O(1) |
 | `dlist_back` | Retrieve the last element without removing it. | O(1) |
 | `dlist_get` | Retrieve the element at the specified index. | O(n) |
 | `dlist_set` | Replace the element at the specified index. | O(n) |
+| `dlist_begin` | Return the first node. | O(1) |
+| `dlist_end` | Return the end marker for forward traversal. | O(1) |
+| `dlist_next` | Return the next node. | O(1) |
+| `dlist_rbegin` | Return the last node. | O(1) |
+| `dlist_rend` | Return the end marker for reverse traversal. | O(1) |
+| `dlist_prev` | Return the previous node. | O(1) |
+| `dlist_node_at` | Return the node at the specified index. | O(n) |
+| `dlist_node_get` | Retrieve the element stored in the specified node. | O(1) |
+| `dlist_node_set` | Replace the element stored in the specified node. | O(1) |
+| `dlist_find` | Find the first node whose element compares equal to the specified value. | O(n) |
+| `dlist_find_if` | Find the first node whose element satisfies the predicate. | O(n) |
+| `dlist_foreach` | Invoke a callback for each element. | O(n) |
+| `dlist_reverse` | Reverse the order of nodes in place. | O(n) |
+| `dlist_concat` | Append all nodes from the source list to the destination list. | O(1) |
 
 Time complexities are given for the worst case, where `n` is the number of elements and the element size is treated as constant.
 
@@ -87,7 +120,7 @@ Insertion and removal at either end using `dlist_insert` and `dlist_erase` take 
 
 The list requires O(n) storage, and all operations use O(1) auxiliary space.
 
-Memory allocation and deallocation costs are excluded from the complexity analysis.
+Memory allocation, deallocation, and callback execution costs are excluded from the complexity analysis.
 
 If the element size `s` is considered separately, copying an element takes O(s) time, and the list requires O(ns) storage.
 
@@ -111,31 +144,51 @@ int main(void) {
   int status = EXIT_FAILURE;
 
   if (dlist_push_back(&list, &(int){10}) != 0 ||
-      dlist_push_back(&list, &(int){30}) != 0 ||
-      dlist_insert(&list, 1, &(int){20}) != 0 ||
-      dlist_set(&list, 1, &(int){25}) != 0) {
+      dlist_push_back(&list, &(int){30}) != 0) {
     goto cleanup;
   }
 
-  int out = 0;
+  struct dlist_node *target = dlist_node_at(&list, 1);
 
-  if (dlist_erase(&list, 0, &out) != 0) {
+  if (target == NULL) {
     goto cleanup;
   }
 
-  printf("%d\n", out);
-
-  if (dlist_front(&list, &out) != 0) {
+  if (dlist_insert_before(&list, target, &(int){20}) != 0) {
     goto cleanup;
   }
 
-  printf("%d\n", out);
+  printf("Forward:");
 
-  if (dlist_back(&list, &out) != 0) {
-    goto cleanup;
+  for (struct dlist_node *node = dlist_begin(&list);
+       node != dlist_end(&list);
+       node = dlist_next(node)) {
+    int value;
+
+    if (dlist_node_get(&list, node, &value) != 0) {
+      goto cleanup;
+    }
+
+    printf(" %d", value);
   }
 
-  printf("%d\n", out);
+  putchar('\n');
+
+  printf("Backward:");
+
+  for (struct dlist_node *node = dlist_rbegin(&list);
+       node != dlist_rend(&list);
+       node = dlist_prev(node)) {
+    int value;
+
+    if (dlist_node_get(&list, node, &value) != 0) {
+      goto cleanup;
+    }
+
+    printf(" %d", value);
+  }
+
+  putchar('\n');
 
   status = EXIT_SUCCESS;
 
@@ -148,7 +201,6 @@ cleanup:
 Expected output:
 
 ```text
-10
-25
-30
+Forward: 10 20 30
+Backward: 30 20 10
 ```
