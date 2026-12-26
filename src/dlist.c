@@ -204,39 +204,11 @@ int dlist_push_back(struct dlist *list, const void *value) {
 }
 
 int dlist_pop_front(struct dlist *list, void *out) {
-  if (dlist_is_empty(list)) {
-    return -1;
-  }
-
-  struct dlist_node *node = list->head;
-
-  if (out != NULL) {
-    memcpy(out, node->data, list->element_size);
-  }
-
-  unlink_node(list, node);
-
-  node_destroy(node);
-
-  return 0;
+  return dlist_erase_node(list, dlist_begin(list), out);
 }
 
 int dlist_pop_back(struct dlist *list, void *out) {
-  if (dlist_is_empty(list)) {
-    return -1;
-  }
-
-  struct dlist_node *node = list->tail;
-
-  if (out != NULL) {
-    memcpy(out, node->data, list->element_size);
-  }
-
-  unlink_node(list, node);
-
-  node_destroy(node);
-
-  return 0;
+  return dlist_erase_node(list, dlist_rbegin(list), out);
 }
 
 int dlist_insert(struct dlist *list, size_t index, const void *value) {
@@ -270,20 +242,7 @@ int dlist_insert(struct dlist *list, size_t index, const void *value) {
 }
 
 int dlist_erase(struct dlist *list, size_t index, void *out) {
-  struct dlist_node *node = find_node_at(list, index);
-
-  if (node == NULL) {
-    return -1;
-  }
-
-  if (out != NULL) {
-    memcpy(out, node->data, list->element_size);
-  }
-
-  unlink_node(list, node);
-  node_destroy(node);
-
-  return 0;
+  return dlist_erase_node(list, find_node_at(list, index), out);
 }
 
 int dlist_insert_before(struct dlist *list, struct dlist_node *node,
