@@ -2206,6 +2206,48 @@ static bool test_dlist_unsigned_char(void) {
     goto cleanup;
   }
 
+  value = 0xAB;
+  out = 0;
+
+  if (dlist_push_back(&list, &value) != 0) {
+    fprintf(stderr, "FAIL: unsigned_char_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct dlist_node *node = dlist_begin(&list);
+
+  ret = dlist_node_get(&list, node, &out);
+  passed = ret == 0 &&
+           out == (unsigned char)0xAB &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(unsigned char));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: unsigned_char_node_get\n");
+  } else {
+    fprintf(stderr, "FAIL: unsigned_char_node_get\n");
+    goto cleanup;
+  }
+
+  value = (unsigned char)0xCD;
+
+  ret = dlist_node_set(&list, node, &value);
+  passed = ret == 0 &&
+           dlist_node_get(&list, node, &out) == 0 &&
+           out == value &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(unsigned char));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: unsigned_char_node_set\n");
+  } else {
+    fprintf(stderr, "FAIL: unsigned_char_node_set\n");
+    goto cleanup;
+  }
+
 cleanup:
   dlist_destroy(&list);
   return all_passed;
@@ -2265,6 +2307,48 @@ static bool test_dlist_double(void) {
     printf("PASS: double_erase\n");
   } else {
     fprintf(stderr, "FAIL: double_erase\n");
+    goto cleanup;
+  }
+
+  value = 3.25;
+  out = 0.0;
+
+  if (dlist_push_back(&list, &value) != 0) {
+    fprintf(stderr, "FAIL: double_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct dlist_node *node = dlist_begin(&list);
+
+  ret = dlist_node_get(&list, node, &out);
+  passed = ret == 0 &&
+           out == value &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(double));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_node_get\n");
+  } else {
+    fprintf(stderr, "FAIL: double_node_get\n");
+    goto cleanup;
+  }
+
+  value = 7.75;
+
+  ret = dlist_node_set(&list, node, &value);
+  passed = ret == 0 &&
+           dlist_node_get(&list, node, &out) == 0 &&
+           out == value &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(double));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: double_node_set\n");
+  } else {
+    fprintf(stderr, "FAIL: double_node_set\n");
     goto cleanup;
   }
 
@@ -2353,6 +2437,57 @@ static bool test_dlist_struct(void) {
     goto cleanup;
   }
 
+  value = (struct point){
+      .x = 1.25,
+      .y = -9.5,
+  };
+
+  out = (struct point){0};
+
+  if (dlist_push_back(&list, &value) != 0) {
+    fprintf(stderr, "FAIL: struct_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct dlist_node *node = dlist_begin(&list);
+
+  ret = dlist_node_get(&list, node, &out);
+  passed = ret == 0 &&
+           out.x == value.x &&
+           out.y == value.y &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(struct point));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_node_get\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_node_get\n");
+    goto cleanup;
+  }
+
+  value = (struct point){
+      .x = 2.5,
+      .y = 4.75,
+  };
+
+  ret = dlist_node_set(&list, node, &value);
+  passed = ret == 0 &&
+           dlist_node_get(&list, node, &out) == 0 &&
+           out.x == value.x &&
+           out.y == value.y &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(struct point));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: struct_node_set\n");
+  } else {
+    fprintf(stderr, "FAIL: struct_node_set\n");
+    goto cleanup;
+  }
+
 cleanup:
   dlist_destroy(&list);
   return all_passed;
@@ -2427,9 +2562,160 @@ static bool test_dlist_pointer(void) {
     goto cleanup;
   }
 
+  int first = 10;
+  int second = 20;
+
+  out = NULL;
+
+  int *initial = &first;
+  int *replacement = &second;
+
+  if (dlist_push_back(&list, &initial) != 0) {
+    fprintf(stderr, "FAIL: pointer_setup\n");
+    all_passed = false;
+    goto cleanup;
+  }
+
+  struct dlist_node *node = dlist_begin(&list);
+
+  ret = dlist_node_get(&list, node, &out);
+  passed = ret == 0 &&
+           out == initial &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_node_get\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_node_get\n");
+    goto cleanup;
+  }
+
+  ret = dlist_node_set(&list, node, &replacement);
+  passed = ret == 0 &&
+           dlist_node_get(&list, node, &out) == 0 &&
+           out == replacement &&
+           list.head == node &&
+           list.tail == node &&
+           dlist_is_in_singleton_state(&list, sizeof(int *));
+  all_passed &= passed;
+  if (passed) {
+    printf("PASS: pointer_node_set\n");
+  } else {
+    fprintf(stderr, "FAIL: pointer_node_set\n");
+    goto cleanup;
+  }
+
 cleanup:
   dlist_destroy(&list);
   return all_passed;
+}
+
+static bool test_dlist_node_access_iteration(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  const int values[] = {10, 20, 30, 40, 50};
+  const int expected_forward[] = {20, 40, 60, 80, 100};
+  const int expected_reverse[] = {21, 41, 61, 81, 101};
+
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: node_access_iteration_setup\n");
+    goto cleanup;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: node_access_iteration_setup\n");
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *old_head = list.head;
+  struct dlist_node *old_tail = list.tail;
+
+  struct dlist_node *node = dlist_begin(&list);
+
+  for (size_t i = 0; i < count; i++) {
+    int value = 0;
+
+    if (node == NULL ||
+        dlist_node_get(&list, node, &value) != 0 ||
+        value != values[i]) {
+      fprintf(stderr, "FAIL: node_access_iteration_forward_%zu\n", i);
+      goto cleanup;
+    }
+
+    value *= 2;
+
+    if (dlist_node_set(&list, node, &value) != 0) {
+      fprintf(stderr, "FAIL: node_access_iteration_forward_%zu\n", i);
+      goto cleanup;
+    }
+
+    node = dlist_next(node);
+  }
+
+  success = node == NULL &&
+            dlist_end(&list) == NULL &&
+            list.head == old_head &&
+            list.tail == old_tail &&
+            dlist_int_values_equal(&list, expected_forward, count);
+
+  if (!success) {
+    fprintf(stderr, "FAIL: node_access_iteration_forward\n");
+    goto cleanup;
+  }
+
+  success = false;
+
+  old_head = list.head;
+  old_tail = list.tail;
+
+  node = dlist_rbegin(&list);
+
+  for (size_t i = 0; i < count; i++) {
+    size_t index = count - 1 - i;
+    int value = 0;
+
+    if (node == NULL ||
+        dlist_node_get(&list, node, &value) != 0 ||
+        value != expected_forward[index]) {
+      fprintf(stderr, "FAIL: node_access_iteration_reverse_%zu\n", index);
+      goto cleanup;
+    }
+
+    value += 1;
+
+    if (dlist_node_set(&list, node, &value) != 0) {
+      fprintf(stderr, "FAIL: node_access_iteration_reverse_%zu\n", index);
+      goto cleanup;
+    }
+
+    node = dlist_prev(node);
+  }
+
+  success = node == NULL &&
+            dlist_rend(&list) == NULL &&
+            list.head == old_head &&
+            list.tail == old_tail &&
+            dlist_int_values_equal(&list, expected_reverse, count);
+
+  if (!success) {
+    fprintf(stderr, "FAIL: node_access_iteration_reverse\n");
+    goto cleanup;
+  }
+
+  printf("PASS: node_access_iteration\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
 }
 
 int main(void) {
@@ -2466,6 +2752,8 @@ int main(void) {
   passed &= test_dlist_double();
   passed &= test_dlist_struct();
   passed &= test_dlist_pointer();
+
+  passed &= test_dlist_node_access_iteration();
 
   if (!passed) {
     return EXIT_FAILURE;
