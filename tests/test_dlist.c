@@ -897,6 +897,326 @@ cleanup:
   return all_passed;
 }
 
+static bool test_dlist_insert_before(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: insert_before_setup\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: insert_before_setup\n");
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *first = dlist_begin(&list);
+  struct dlist_node *second = dlist_next(first);
+  struct dlist_node *third = dlist_next(second);
+
+  int ret = dlist_insert_before(NULL, first, &(int){5});
+  success = ret == -1 &&
+            list.head == first &&
+            list.tail == third &&
+            dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_before_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_insert_before(&list, NULL, &(int){5});
+  success = ret == -1 &&
+            list.head == first &&
+            list.tail == third &&
+            dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_before_null_node\n");
+    goto cleanup;
+  }
+
+  ret = dlist_insert_before(&list, first, NULL);
+  success = ret == -1 &&
+            dlist_int_values_equal(&list, values, count) &&
+            list.head == first &&
+            list.tail == third;
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_before_null_value\n");
+    goto cleanup;
+  }
+
+  const int expected_head[] = {5, 10, 20, 30};
+  const size_t expected_head_count =
+      sizeof(expected_head) / sizeof(expected_head[0]);
+
+  ret = dlist_insert_before(&list, first, &(int){5});
+  success = ret == 0 &&
+            dlist_int_values_equal(&list, expected_head, expected_head_count) &&
+            list.head != first &&
+            list.tail == third &&
+            dlist_next(list.head) == first &&
+            dlist_prev(first) == list.head &&
+            dlist_prev(list.head) == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_before_head\n");
+    goto cleanup;
+  }
+
+  const int expected_middle[] = {5, 10, 15, 20, 30};
+  const size_t expected_middle_count =
+      sizeof(expected_middle) / sizeof(expected_middle[0]);
+
+  struct dlist_node *old_head = list.head;
+
+  ret = dlist_insert_before(&list, second, &(int){15});
+
+  struct dlist_node *inserted = dlist_next(first);
+
+  success =
+      ret == 0 &&
+      dlist_int_values_equal(&list, expected_middle, expected_middle_count) &&
+      list.head == old_head &&
+      list.tail == third &&
+      inserted != NULL &&
+      inserted != second &&
+      dlist_prev(second) == inserted &&
+      dlist_next(inserted) == second &&
+      dlist_prev(inserted) == first;
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_before_middle\n");
+    goto cleanup;
+  }
+
+  printf("PASS: insert_before\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
+}
+
+static bool test_dlist_insert_after(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: insert_after_setup\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: insert_after_setup\n");
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *first = dlist_begin(&list);
+  struct dlist_node *second = dlist_next(first);
+  struct dlist_node *third = dlist_next(second);
+
+  int ret = dlist_insert_after(NULL, first, &(int){5});
+  success = ret == -1 &&
+            list.head == first &&
+            list.tail == third &&
+            dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_after_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_insert_after(&list, NULL, &(int){5});
+  success = ret == -1 &&
+            list.head == first &&
+            list.tail == third &&
+            dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_after_null_node\n");
+    goto cleanup;
+  }
+
+  ret = dlist_insert_after(&list, first, NULL);
+  success = ret == -1 &&
+            dlist_int_values_equal(&list, values, count) &&
+            list.head == first &&
+            list.tail == third;
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_after_null_value\n");
+    goto cleanup;
+  }
+
+  const int expected_tail[] = {10, 20, 30, 35};
+  const size_t expected_tail_count =
+      sizeof(expected_tail) / sizeof(expected_tail[0]);
+
+  ret = dlist_insert_after(&list, third, &(int){35});
+  success = ret == 0 &&
+            dlist_int_values_equal(&list, expected_tail, expected_tail_count) &&
+            list.head == first &&
+            list.tail != third &&
+            dlist_prev(list.tail) == third &&
+            dlist_next(third) == list.tail &&
+            dlist_next(list.tail) == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_after_tail\n");
+    goto cleanup;
+  }
+
+  const int expected_middle[] = {10, 20, 25, 30, 35};
+  const size_t expected_middle_count =
+      sizeof(expected_middle) / sizeof(expected_middle[0]);
+
+  struct dlist_node *old_tail = list.tail;
+
+  ret = dlist_insert_after(&list, second, &(int){25});
+
+  struct dlist_node *inserted = dlist_prev(third);
+
+  success =
+      ret == 0 &&
+      dlist_int_values_equal(&list, expected_middle, expected_middle_count) &&
+      list.head == first &&
+      list.tail == old_tail &&
+      inserted != NULL &&
+      inserted != second &&
+      dlist_next(second) == inserted &&
+      dlist_next(inserted) == third &&
+      dlist_prev(inserted) == second;
+  if (!success) {
+    fprintf(stderr, "FAIL: insert_after_middle\n");
+    goto cleanup;
+  }
+
+  printf("PASS: insert_after\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
+}
+
+static bool test_dlist_erase_node(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: erase_node_setup\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30, 40};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: erase_node_setup\n");
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *first = dlist_begin(&list);
+  struct dlist_node *second = dlist_next(first);
+  struct dlist_node *third = dlist_next(second);
+  struct dlist_node *fourth = dlist_next(third);
+
+  int out = -999;
+
+  int ret = dlist_erase_node(NULL, list.head, &out);
+  success =
+      ret == -1 && out == -999 && dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: erase_node_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_erase_node(&list, NULL, &out);
+  success =
+      ret == -1 && out == -999 && dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: erase_node_null_node\n");
+    goto cleanup;
+  }
+
+  const int expected_middle[] = {10, 30, 40};
+  const size_t expected_middle_count =
+      sizeof(expected_middle) / sizeof(expected_middle[0]);
+
+  struct dlist_node *old_head = list.head;
+  struct dlist_node *old_tail = list.tail;
+
+  ret = dlist_erase_node(&list, second, &out);
+  success =
+      ret == 0 &&
+      out == 20 &&
+      dlist_int_values_equal(&list, expected_middle, expected_middle_count) &&
+      list.head == old_head &&
+      list.tail == old_tail &&
+      dlist_next(first) == third &&
+      dlist_prev(third) == first;
+  if (!success) {
+    fprintf(stderr, "FAIL: erase_node_middle\n");
+    goto cleanup;
+  }
+
+  const int expected_head[] = {30, 40};
+  const size_t expected_head_count =
+      sizeof(expected_head) / sizeof(expected_head[0]);
+
+  ret = dlist_erase_node(&list, first, &out);
+  success = ret == 0 &&
+            out == 10 &&
+            dlist_int_values_equal(&list, expected_head, expected_head_count) &&
+            list.head == third &&
+            list.tail == fourth &&
+            dlist_prev(third) == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: erase_node_head\n");
+    goto cleanup;
+  }
+
+  const int expected_tail[] = {30};
+  const size_t expected_tail_count =
+      sizeof(expected_tail) / sizeof(expected_tail[0]);
+
+  ret = dlist_erase_node(&list, fourth, NULL);
+  success = ret == 0 &&
+            dlist_int_values_equal(&list, expected_tail, expected_tail_count) &&
+            list.head == third &&
+            list.tail == third &&
+            dlist_next(third) == NULL &&
+            dlist_prev(third) == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: erase_node_tail\n");
+    goto cleanup;
+  }
+
+  ret = dlist_erase_node(&list, third, &out);
+  success =
+      ret == 0 && out == 30 && dlist_is_in_empty_state(&list, sizeof(int));
+  if (!success) {
+    fprintf(stderr, "FAIL: erase_node_singleton\n");
+    goto cleanup;
+  }
+
+  printf("PASS: erase_node\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
+}
+
 static bool test_dlist_clear(void) {
   bool all_passed = true;
 
@@ -2732,6 +3052,9 @@ int main(void) {
   passed &= test_dlist_pop_back();
   passed &= test_dlist_insert();
   passed &= test_dlist_erase();
+  passed &= test_dlist_insert_before();
+  passed &= test_dlist_insert_after();
+  passed &= test_dlist_erase_node();
   passed &= test_dlist_clear();
 
   passed &= test_dlist_front();

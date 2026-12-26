@@ -286,6 +286,55 @@ int dlist_erase(struct dlist *list, size_t index, void *out) {
   return 0;
 }
 
+int dlist_insert_before(struct dlist *list, struct dlist_node *node,
+                        const void *value) {
+  if (list == NULL || node == NULL || value == NULL || list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct dlist_node *new_node = node_create(list->element_size, value);
+
+  if (new_node == NULL) {
+    return -1;
+  }
+
+  link_between(list, node->prev, node, new_node);
+
+  return 0;
+}
+
+int dlist_insert_after(struct dlist *list, struct dlist_node *node,
+                       const void *value) {
+  if (list == NULL || node == NULL || value == NULL || list->size == SIZE_MAX) {
+    return -1;
+  }
+
+  struct dlist_node *new_node = node_create(list->element_size, value);
+
+  if (new_node == NULL) {
+    return -1;
+  }
+
+  link_between(list, node, node->next, new_node);
+
+  return 0;
+}
+
+int dlist_erase_node(struct dlist *list, struct dlist_node *node, void *out) {
+  if (list == NULL || node == NULL) {
+    return -1;
+  }
+
+  if (out != NULL) {
+    memcpy(out, node->data, list->element_size);
+  }
+
+  unlink_node(list, node);
+  node_destroy(node);
+
+  return 0;
+}
+
 void dlist_clear(struct dlist *list) {
   if (list == NULL) {
     return;

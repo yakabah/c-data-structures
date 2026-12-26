@@ -207,6 +207,59 @@ int dlist_insert(struct dlist *list, size_t index, const void *value);
 int dlist_erase(struct dlist *list, size_t index, void *out);
 
 /**
+ * @brief Inserts a copy of the specified element immediately before the
+ *        specified node.
+ *
+ * @param list The list to modify.
+ * @param node A pointer to the node before which to insert the element.
+ * @param value A pointer to the element to copy.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, node is NULL, value is NULL, the element count
+ *            would overflow, or memory allocation fails.
+ *
+ * @post On success, the list size is increased by one.
+ * @post On failure, the list remains unchanged.
+ */
+int dlist_insert_before(struct dlist *list, struct dlist_node *node,
+                        const void *value);
+
+/**
+ * @brief Inserts a copy of the specified element immediately after the
+ *        specified node.
+ *
+ * @param list The list to modify.
+ * @param node A pointer to the node after which to insert the element.
+ * @param value A pointer to the element to copy.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL, node is NULL, value is NULL, the element count
+ *            would overflow, or memory allocation fails.
+ *
+ * @post On success, the list size is increased by one.
+ * @post On failure, the list remains unchanged.
+ */
+int dlist_insert_after(struct dlist *list, struct dlist_node *node,
+                       const void *value);
+
+/**
+ * @brief Removes the specified node from the list.
+ *
+ * @param list The list to modify.
+ * @param node The node to remove.
+ * @param out A pointer to the destination object, or NULL to discard the
+ *            removed value.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL or node is NULL.
+ *
+ * @post On success, the list size is decreased by one.
+ * @post On success, the removed element is copied to out if out is non-NULL.
+ * @post On failure, the list and any non-NULL output object remain unchanged.
+ */
+int dlist_erase_node(struct dlist *list, struct dlist_node *node, void *out);
+
+/**
  * @brief Removes all elements from the list.
  *
  * @post The list is empty and retains its element size.
