@@ -2626,6 +2626,119 @@ cleanup:
   return success;
 }
 
+static bool test_dlist_reverse(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  int ret = dlist_reverse(NULL);
+
+  if (ret != -1) {
+    fprintf(stderr, "FAIL: reverse_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_reverse(&list);
+
+  if (ret != -1 || !dlist_is_in_empty_state(&list, 0)) {
+    fprintf(stderr, "FAIL: reverse_uninitialized\n");
+    goto cleanup;
+  }
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: reverse_setup\n");
+    goto cleanup;
+  }
+
+  ret = dlist_reverse(&list);
+
+  if (ret != 0 || !dlist_is_in_empty_state(&list, sizeof(int))) {
+    fprintf(stderr, "FAIL: reverse_empty\n");
+    goto cleanup;
+  }
+
+  if (dlist_push_back(&list, &(int){10}) != 0) {
+    fprintf(stderr, "FAIL: reverse_setup\n");
+    goto cleanup;
+  }
+
+  struct dlist_node *node = list.head;
+
+  ret = dlist_reverse(&list);
+
+  if (ret != 0 ||
+      !dlist_is_in_singleton_state(&list, sizeof(int)) ||
+      list.head != node ||
+      dlist_prev(node) != NULL ||
+      dlist_next(node) != NULL ||
+      !dlist_int_values_equal(&list, &(int){10}, 1)) {
+    fprintf(stderr, "FAIL: reverse_singleton\n");
+    goto cleanup;
+  }
+
+  dlist_clear(&list);
+
+  const int values[] = {10, 20, 30, 40};
+  const int reversed[] = {40, 30, 20, 10};
+
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: reverse_setup\n");
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *first = dlist_begin(&list);
+  struct dlist_node *second = dlist_next(first);
+  struct dlist_node *third = dlist_next(second);
+  struct dlist_node *fourth = dlist_next(third);
+
+  ret = dlist_reverse(&list);
+
+  if (ret != 0 ||
+      !dlist_int_values_equal(&list, reversed, count) ||
+      list.head != fourth ||
+      list.tail != first ||
+      dlist_prev(fourth) != NULL ||
+      dlist_next(fourth) != third ||
+      dlist_prev(third) != fourth ||
+      dlist_next(third) != second ||
+      dlist_prev(second) != third ||
+      dlist_next(second) != first ||
+      dlist_prev(first) != second ||
+      dlist_next(first) != NULL) {
+    fprintf(stderr, "FAIL: reverse_nonempty\n");
+    goto cleanup;
+  }
+
+  ret = dlist_reverse(&list);
+
+  if (ret != 0 ||
+      !dlist_int_values_equal(&list, values, count) ||
+      list.head != first ||
+      list.tail != fourth ||
+      dlist_prev(fourth) != third ||
+      dlist_next(fourth) != NULL ||
+      dlist_prev(third) != second ||
+      dlist_next(third) != fourth ||
+      dlist_prev(second) != first ||
+      dlist_next(second) != third ||
+      dlist_prev(first) != NULL ||
+      dlist_next(first) != second) {
+    fprintf(stderr, "FAIL: reverse_twice\n");
+    goto cleanup;
+  }
+
+  printf("PASS: reverse\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
+}
+
 /* Mixed operations */
 static bool test_dlist_forward_order(void) {
   bool all_passed = true;
@@ -3412,6 +3525,8 @@ int main(void) {
   passed &= test_dlist_find();
   passed &= test_dlist_find_if();
   passed &= test_dlist_foreach();
+
+  passed &= test_dlist_reverse();
 
   passed &= test_dlist_forward_order();
   passed &= test_dlist_reverse_order();

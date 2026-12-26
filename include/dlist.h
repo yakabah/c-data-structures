@@ -502,4 +502,24 @@ struct dlist_node *dlist_find_if(const struct dlist *list,
 int dlist_foreach(const struct dlist *list, dlist_visit_fn visit,
                   void *context);
 
+/* List operations */
+/**
+ * @brief Reverses the order of nodes in the list.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL or list->element_size is zero.
+ *
+ * @post On success, the element count, element size, and stored values remain
+ *       unchanged.
+ * @post Existing node pointers remain valid.
+ * @post On failure, the list remains unchanged if list is non-NULL.
+ *
+ * @note A zero-initialized list may be passed to this function and results in
+ *       an error.
+ * @note Empty and single-element lists remain unchanged.
+ * @note This function neither allocates nor frees memory.
+ * @note This function does not copy the elements.
+ */
+int dlist_reverse(struct dlist *list);
+
 #endif

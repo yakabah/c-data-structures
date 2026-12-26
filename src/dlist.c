@@ -500,3 +500,27 @@ int dlist_foreach(const struct dlist *list, dlist_visit_fn visit,
 
   return 0;
 }
+
+/* List operations */
+int dlist_reverse(struct dlist *list) {
+  if (list == NULL || list->element_size == 0) {
+    return -1;
+  }
+
+  struct dlist_node *current = list->head;
+
+  while (current != NULL) {
+    struct dlist_node *next = current->next;
+
+    current->next = current->prev;
+    current->prev = next;
+
+    current = next;
+  }
+
+  struct dlist_node *tmp = list->head;
+  list->head = list->tail;
+  list->tail = tmp;
+
+  return 0;
+}
