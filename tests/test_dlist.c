@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* Internal helpers */
 static bool dlist_is_in_empty_state(const struct dlist *list,
@@ -2284,6 +2285,347 @@ cleanup:
   return all_passed;
 }
 
+/* Search and callback-based traversal */
+static bool int_equal(const void *lhs, const void *rhs) {
+  int a;
+  int b;
+
+  memcpy(&a, lhs, sizeof(a));
+  memcpy(&b, rhs, sizeof(b));
+
+  return a == b;
+}
+
+static bool test_dlist_find(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: find_setup\n");
+    goto cleanup;
+  }
+
+  struct dlist_node *found = dlist_find(&list, &(int){10}, int_equal);
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_empty\n");
+    goto cleanup;
+  }
+
+  const int values[] = {10, 20, 30, 20, 40};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: find_setup\n");
+      success = false;
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *old_head = list.head;
+  struct dlist_node *old_tail = list.tail;
+
+  found = dlist_find(NULL, &(int){10}, int_equal);
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_null_list\n");
+    goto cleanup;
+  }
+
+  found = dlist_find(&list, NULL, int_equal);
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_null_value\n");
+    goto cleanup;
+  }
+
+  found = dlist_find(&list, &(int){10}, NULL);
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_null_equal\n");
+    goto cleanup;
+  }
+
+  found = dlist_find(&list, &(int){10}, int_equal);
+  success = found != NULL && found == dlist_node_at(&list, 0);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_first\n");
+    goto cleanup;
+  }
+
+  found = dlist_find(&list, &(int){30}, int_equal);
+  success = found != NULL && found == dlist_node_at(&list, 2);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_middle\n");
+    goto cleanup;
+  }
+
+  found = dlist_find(&list, &(int){40}, int_equal);
+  success = found != NULL && found == dlist_node_at(&list, list.size - 1);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_last\n");
+    goto cleanup;
+  }
+
+  found = dlist_find(&list, &(int){99}, int_equal);
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_not_found\n");
+    goto cleanup;
+  }
+
+  found = dlist_find(&list, &(int){20}, int_equal);
+  success = found != NULL && found == dlist_node_at(&list, 1);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_duplicate\n");
+    goto cleanup;
+  }
+
+  success = list.head == old_head &&
+            list.tail == old_tail &&
+            dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_unchanged\n");
+    goto cleanup;
+  }
+
+  printf("PASS: find\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
+}
+
+static bool int_greater_than(const void *element, void *context) {
+  int target;
+  int threshold;
+
+  memcpy(&target, element, sizeof(target));
+  memcpy(&threshold, context, sizeof(threshold));
+
+  return target > threshold;
+}
+
+static bool int_is_even(const void *element, void *context) {
+  (void)context;
+
+  int target;
+  memcpy(&target, element, sizeof(target));
+
+  return target % 2 == 0;
+}
+
+static bool test_dlist_find_if(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: find_if_setup\n");
+    goto cleanup;
+  }
+
+  struct dlist_node *found = dlist_find_if(&list, int_greater_than, &(int){10});
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_empty\n");
+    goto cleanup;
+  }
+
+  const int values[] = {11, 21, 30, 41, 50};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: find_if_setup\n");
+      success = false;
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *old_head = list.head;
+  struct dlist_node *old_tail = list.tail;
+
+  found = dlist_find_if(NULL, int_greater_than, &(int){10});
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_null_list\n");
+    goto cleanup;
+  }
+
+  found = dlist_find_if(&list, NULL, &(int){10});
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_null_predicate\n");
+    goto cleanup;
+  }
+
+  found = dlist_find_if(&list, int_greater_than, &(int){10});
+  success = found != NULL && found == dlist_node_at(&list, 0);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_first\n");
+    goto cleanup;
+  }
+
+  found = dlist_find_if(&list, int_greater_than, &(int){25});
+  success = found != NULL && found == dlist_node_at(&list, 2);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_middle\n");
+    goto cleanup;
+  }
+
+  found = dlist_find_if(&list, int_greater_than, &(int){45});
+  success = found != NULL && found == dlist_node_at(&list, list.size - 1);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_last\n");
+    goto cleanup;
+  }
+
+  found = dlist_find_if(&list, int_greater_than, &(int){50});
+  success = found == NULL;
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_not_found\n");
+    goto cleanup;
+  }
+
+  found = dlist_find_if(&list, int_is_even, NULL);
+  success = found != NULL && found == dlist_node_at(&list, 2);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_null_context\n");
+    goto cleanup;
+  }
+
+  success = list.head == old_head &&
+            list.tail == old_tail &&
+            dlist_int_values_equal(&list, values, count);
+  if (!success) {
+    fprintf(stderr, "FAIL: find_if_unchanged\n");
+    goto cleanup;
+  }
+
+  printf("PASS: find_if\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
+}
+
+struct int_visit_context {
+  int *values;
+  size_t capacity;
+  size_t count;
+  bool overflow;
+};
+
+static void int_record(const void *element, void *context) {
+  struct int_visit_context *ctx = context;
+  if (ctx->count >= ctx->capacity) {
+    ctx->overflow = true;
+    return;
+  }
+
+  memcpy(&ctx->values[ctx->count], element, sizeof(int));
+  ctx->count++;
+}
+
+static void int_noop(const void *element, void *context) {
+  (void)element;
+  (void)context;
+}
+
+static bool test_dlist_foreach(void) {
+  bool success = false;
+  struct dlist list = {0};
+
+  const int values[] = {10, 20, 30, 40, 50};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  int visited[sizeof(values) / sizeof(values[0])] = {0};
+
+  struct int_visit_context ctx = {
+      .values = visited,
+      .capacity = count,
+      .count = 0,
+      .overflow = false,
+  };
+
+  if (dlist_init(&list, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: foreach_setup\n");
+    goto cleanup;
+  }
+
+  int ret = dlist_foreach(&list, int_record, &ctx);
+
+  if (ret != 0 || ctx.count != 0 || ctx.overflow) {
+    fprintf(stderr, "FAIL: foreach_empty\n");
+    goto cleanup;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    if (dlist_push_back(&list, &values[i]) != 0) {
+      fprintf(stderr, "FAIL: foreach_setup\n");
+      goto cleanup;
+    }
+  }
+
+  struct dlist_node *old_head = list.head;
+  struct dlist_node *old_tail = list.tail;
+
+  ret = dlist_foreach(NULL, int_record, &ctx);
+
+  if (ret != -1 || ctx.count != 0 || ctx.overflow) {
+    fprintf(stderr, "FAIL: foreach_null_list\n");
+    goto cleanup;
+  }
+
+  ret = dlist_foreach(&list, NULL, &ctx);
+
+  if (ret != -1 || ctx.count != 0 || ctx.overflow) {
+    fprintf(stderr, "FAIL: foreach_null_visit\n");
+    goto cleanup;
+  }
+
+  ret = dlist_foreach(&list, int_record, &ctx);
+
+  if (ret != 0 || ctx.count != count || ctx.overflow) {
+    fprintf(stderr, "FAIL: foreach_nonempty\n");
+    goto cleanup;
+  }
+
+  for (size_t i = 0; i < count; i++) {
+    if (ctx.values[i] != values[i]) {
+      fprintf(stderr, "FAIL: foreach_nonempty_%zu\n", i);
+      goto cleanup;
+    }
+  }
+
+  ret = dlist_foreach(&list, int_noop, NULL);
+
+  if (ret != 0) {
+    fprintf(stderr, "FAIL: foreach_null_context\n");
+    goto cleanup;
+  }
+
+  if (list.head != old_head ||
+      list.tail != old_tail ||
+      !dlist_int_values_equal(&list, values, count)) {
+    fprintf(stderr, "FAIL: foreach_unchanged\n");
+    goto cleanup;
+  }
+
+  printf("PASS: foreach\n");
+
+  success = true;
+
+cleanup:
+  dlist_destroy(&list);
+  return success;
+}
+
 /* Mixed operations */
 static bool test_dlist_forward_order(void) {
   bool all_passed = true;
@@ -3066,6 +3408,10 @@ int main(void) {
   passed &= test_dlist_node_at();
   passed &= test_dlist_node_get();
   passed &= test_dlist_node_set();
+
+  passed &= test_dlist_find();
+  passed &= test_dlist_find_if();
+  passed &= test_dlist_foreach();
 
   passed &= test_dlist_forward_order();
   passed &= test_dlist_reverse_order();

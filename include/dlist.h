@@ -36,6 +36,8 @@ struct dlist_node;
  *   until the list is destroyed.
  * - The list does not provide internal synchronization. The caller must
  *   synchronize concurrent accesses when necessary.
+ * - Callbacks must not modify the list or its stored elements, directly or
+ *   indirectly.
  * - All element indices are zero-based.
  * - Node pointers returned by this API are non-owning references.
  * - The caller must not free nodes directly.
@@ -403,5 +405,101 @@ int dlist_node_get(const struct dlist *list, const struct dlist_node *node,
  */
 int dlist_node_set(struct dlist *list, struct dlist_node *node,
                    const void *value);
+
+/* Search and callback-based traversal */
+/**
+ * @brief Callback function type for testing element equality.
+ *
+ * @param lhs A pointer to the left-hand operand.
+ * @param rhs A pointer to the right-hand operand.
+ *
+ * @return true if the elements are equal, false otherwise.
+ */
+typedef bool (*dlist_equal_fn)(const void *lhs, const void *rhs);
+
+/**
+ * @brief Callback function type for testing an element against a
+ *        condition.
+ *
+ * @param element A pointer to the element to test.
+ * @param context The context supplied by the caller.
+ *
+ * @return true if the element satisfies the condition, false otherwise.
+ *
+ * @note The callback may modify the object pointed to by context.
+ */
+typedef bool (*dlist_predicate_fn)(const void *element, void *context);
+
+/**
+ * @brief Callback function type for list traversal.
+ *
+ * @param element A pointer to the current element.
+ * @param context The context supplied by the caller.
+ *
+ * @note The callback may modify the object pointed to by context.
+ */
+typedef void (*dlist_visit_fn)(const void *element, void *context);
+
+/**
+ * @brief Finds the first node whose element compares equal to value.
+ *
+ * Elements are compared from head to tail by calling equal(element, value).
+ * The search stops at the first match.
+ *
+ * @param list The list to search.
+ * @param value A pointer to the value to find.
+ * @param equal The callback used to compare elements.
+ *
+ * @return A pointer to the first matching node, or NULL if list, value, or
+ *         equal is NULL, list is empty, or if no matching node is found.
+ *
+ * @post The list remains unchanged if list is non-NULL.
+ *
+ * @note This function does not allocate memory.
+ */
+struct dlist_node *dlist_find(const struct dlist *list, const void *value,
+                              dlist_equal_fn equal);
+
+/**
+ * @brief Finds the first node whose element satisfies the predicate.
+ *
+ * Elements are tested from head to tail by calling predicate(element, context).
+ * The search stops at the first match.
+ *
+ * @param list The list to search.
+ * @param predicate The callback used to test each element.
+ * @param context The context passed to the predicate.
+ *
+ * @return A pointer to the first matching node, or NULL if list or predicate is
+ *         NULL, list is empty, or if no matching node is found.
+ *
+ * @post The list remains unchanged if list is non-NULL.
+ *
+ * @note context may be NULL only if the predicate permits it.
+ * @note This function does not allocate memory.
+ */
+struct dlist_node *dlist_find_if(const struct dlist *list,
+                                 dlist_predicate_fn predicate, void *context);
+
+/**
+ * @brief Calls the callback function for each element.
+ *
+ * The callback is invoked once per element, from head to tail.
+ *
+ * @param list The list to traverse.
+ * @param visit The callback function to invoke.
+ * @param context The context passed to the callback.
+ *
+ * @retval 0 Success.
+ * @retval -1 If list is NULL or visit is NULL.
+ *
+ * @post The list remains unchanged if list is non-NULL.
+ *
+ * @note context may be NULL if visit permits it.
+ * @note For an empty list with a valid callback, this function returns 0
+ *       without invoking the callback.
+ */
+int dlist_foreach(const struct dlist *list, dlist_visit_fn visit,
+                  void *context);
 
 #endif

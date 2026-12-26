@@ -453,3 +453,50 @@ int dlist_node_set(struct dlist *list, struct dlist_node *node,
 
   return 0;
 }
+
+/* Search and callback-based traversal */
+struct dlist_node *dlist_find(const struct dlist *list, const void *value,
+                              dlist_equal_fn equal) {
+  if (list == NULL || value == NULL || equal == NULL) {
+    return NULL;
+  }
+
+  for (struct dlist_node *current = list->head; current != NULL;
+       current = current->next) {
+    if (equal(current->data, value)) {
+      return current;
+    }
+  }
+
+  return NULL;
+}
+
+struct dlist_node *dlist_find_if(const struct dlist *list,
+                                 dlist_predicate_fn predicate, void *context) {
+  if (list == NULL || predicate == NULL) {
+    return NULL;
+  }
+
+  for (struct dlist_node *current = list->head; current != NULL;
+       current = current->next) {
+    if (predicate(current->data, context)) {
+      return current;
+    }
+  }
+
+  return NULL;
+}
+
+int dlist_foreach(const struct dlist *list, dlist_visit_fn visit,
+                  void *context) {
+  if (list == NULL || visit == NULL) {
+    return -1;
+  }
+
+  for (const struct dlist_node *current = list->head; current != NULL;
+       current = current->next) {
+    visit(current->data, context);
+  }
+
+  return 0;
+}
