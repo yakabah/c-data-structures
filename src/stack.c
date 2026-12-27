@@ -40,5 +40,33 @@ bool stack_is_empty(const struct stack *stack) {
 }
 
 /* Element access */
+int stack_peek(const struct stack *stack, void *out) {
+  if (stack == NULL) {
+    return -1;
+  }
+
+  size_t size = vector_size(&stack->vec);
+
+  if (size == 0) {
+    return -1;
+  }
+
+  return vector_get(&stack->vec, size - 1, out);
+}
 
 /* Modifiers */
+int stack_push(struct stack *stack, const void *value) {
+  if (stack == NULL) {
+    return -1;
+  }
+
+  return vector_push_back(&stack->vec, value);
+}
+
+int stack_pop(struct stack *stack, void *out) {
+  if (stack == NULL) {
+    return -1;
+  }
+
+  return vector_pop_back(&stack->vec, out);
+}

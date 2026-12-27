@@ -143,6 +143,373 @@ static bool test_stack_queries_zero_initialized(void) {
   return true;
 }
 
+/* Element access */
+static bool test_stack_peek_null_stack(void) {
+  int out = -999;
+  if (stack_peek(NULL, &out) != -1 || out != -999) {
+    fprintf(stderr, "FAIL: peek_null_stack\n");
+    return false;
+  }
+
+  return true;
+}
+
+static bool test_stack_peek_null_out(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: peek_null_out_setup\n");
+    return false;
+  }
+
+  if (stack_push(&stack, &(int){42}) != 0) {
+    fprintf(stderr, "FAIL: peek_null_out_push\n");
+    stack_destroy(&stack);
+    return false;
+  }
+
+  bool passed = true;
+
+  if (stack_peek(&stack, NULL) != -1) {
+    fprintf(stderr, "FAIL: peek_null_out\n");
+    passed = false;
+  }
+
+  if (stack_size(&stack) != 1) {
+    fprintf(stderr, "FAIL: peek_null_out_size\n");
+    passed = false;
+  }
+
+  int out = 0;
+
+  if (stack_peek(&stack, &out) != 0 || out != 42) {
+    fprintf(stderr, "FAIL: peek_null_out_peek\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_peek_empty(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: peek_empty_setup\n");
+    return false;
+  }
+
+  bool passed = true;
+  int out = -999;
+
+  if (stack_peek(&stack, &out) != -1 || out != -999) {
+    fprintf(stderr, "FAIL: peek_empty\n");
+    passed = false;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: peek_empty_empty_state\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_peek_success(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: peek_success_setup\n");
+    return false;
+  }
+
+  if (stack_push(&stack, &(int){42}) != 0) {
+    fprintf(stderr, "FAIL: peek_success_push\n");
+    stack_destroy(&stack);
+    return false;
+  }
+
+  bool passed = true;
+  int out = -999;
+
+  if (stack_peek(&stack, &out) != 0 || out != 42) {
+    fprintf(stderr, "FAIL: peek_success\n");
+    passed = false;
+  }
+
+  if (stack_size(&stack) != 1) {
+    fprintf(stderr, "FAIL: peek_success_size\n");
+    passed = false;
+  }
+
+  out = -999;
+
+  if (stack_peek(&stack, &out) != 0 || out != 42) {
+    fprintf(stderr, "FAIL: peek_success_peek\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+/* Modifiers */
+static bool test_stack_push_null_stack(void) {
+  int value = 42;
+  if (stack_push(NULL, &value) != -1) {
+    fprintf(stderr, "FAIL: push_null_stack\n");
+    return false;
+  }
+
+  return true;
+}
+
+static bool test_stack_push_null_value(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: push_null_value_setup\n");
+    return false;
+  }
+
+  bool passed = true;
+
+  if (stack_push(&stack, NULL) != -1) {
+    fprintf(stderr, "FAIL: push_null_value\n");
+    passed = false;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: push_null_value_empty_state\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_push_success(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: push_success_setup\n");
+    return false;
+  }
+
+  bool passed = true;
+
+  int value = 42;
+
+  if (stack_push(&stack, &value) != 0) {
+    fprintf(stderr, "FAIL: push_success_return_value\n");
+    stack_destroy(&stack);
+    return false;
+  }
+
+  value = 100;
+
+  if (stack_size(&stack) != 1) {
+    fprintf(stderr, "FAIL: push_success_size\n");
+    passed = false;
+  }
+
+  if (stack_is_empty(&stack)) {
+    fprintf(stderr, "FAIL: push_success_empty_state\n");
+    passed = false;
+  }
+
+  int out = 0;
+
+  if (stack_peek(&stack, &out) != 0 || out != 42) {
+    fprintf(stderr, "FAIL: push_success_peek\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_pop_null_stack(void) {
+  int out = -999;
+
+  if (stack_pop(NULL, &out) != -1 || out != -999) {
+    fprintf(stderr, "FAIL: pop_null_stack\n");
+    return false;
+  }
+
+  return true;
+}
+
+static bool test_stack_pop_null_out(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_null_out_setup\n");
+    return false;
+  }
+
+  if (stack_push(&stack, &(int){42}) != 0) {
+    fprintf(stderr, "FAIL: pop_null_out_push\n");
+    stack_destroy(&stack);
+    return false;
+  }
+
+  bool passed = true;
+
+  if (stack_pop(&stack, NULL) != -1) {
+    fprintf(stderr, "FAIL: pop_null_out\n");
+    passed = false;
+  }
+
+  if (stack_size(&stack) != 1) {
+    fprintf(stderr, "FAIL: pop_null_out_size\n");
+    passed = false;
+  }
+
+  int out = 0;
+
+  if (stack_peek(&stack, &out) != 0 || out != 42) {
+    fprintf(stderr, "FAIL: pop_null_out_peek\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_pop_empty(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_empty_setup\n");
+    return false;
+  }
+
+  bool passed = true;
+  int out = -999;
+
+  if (stack_pop(&stack, &out) != -1 || out != -999) {
+    fprintf(stderr, "FAIL: pop_empty\n");
+    passed = false;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: pop_empty_empty_state\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_pop_success(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_success_setup\n");
+    return false;
+  }
+
+  if (stack_push(&stack, &(int){42}) != 0) {
+    fprintf(stderr, "FAIL: pop_success_push\n");
+    stack_destroy(&stack);
+    return false;
+  }
+
+  bool passed = true;
+  int out = -999;
+
+  if (stack_pop(&stack, &out) != 0 || out != 42) {
+    fprintf(stderr, "FAIL: pop_success\n");
+    passed = false;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: pop_success_empty_state\n");
+    passed = false;
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_lifo(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: lifo_setup\n");
+    return false;
+  }
+
+  bool passed = false;
+  int out = -999;
+
+  if (stack_push(&stack, &(int){10}) != 0) {
+    fprintf(stderr, "FAIL: lifo_push_10\n");
+    goto cleanup;
+  }
+
+  if (stack_push(&stack, &(int){20}) != 0) {
+    fprintf(stderr, "FAIL: lifo_push_20\n");
+    goto cleanup;
+  }
+
+  if (stack_push(&stack, &(int){30}) != 0 || stack_size(&stack) != 3) {
+    fprintf(stderr, "FAIL: lifo_push_30\n");
+    goto cleanup;
+  }
+
+  if (stack_peek(&stack, &out) != 0 || out != 30 || stack_size(&stack) != 3) {
+    fprintf(stderr, "FAIL: lifo_peek\n");
+    goto cleanup;
+  }
+
+  out = -999;
+
+  if (stack_pop(&stack, &out) != 0 || out != 30 || stack_size(&stack) != 2) {
+    fprintf(stderr, "FAIL: lifo_pop_30\n");
+    goto cleanup;
+  }
+
+  if (stack_push(&stack, &(int){40}) != 0) {
+    fprintf(stderr, "FAIL: lifo_push_40\n");
+    goto cleanup;
+  }
+
+  out = -999;
+
+  if (stack_pop(&stack, &out) != 0 || out != 40) {
+    fprintf(stderr, "FAIL: lifo_pop_40\n");
+    goto cleanup;
+  }
+
+  out = -999;
+
+  if (stack_pop(&stack, &out) != 0 || out != 20) {
+    fprintf(stderr, "FAIL: lifo_pop_20\n");
+    goto cleanup;
+  }
+
+  out = -999;
+
+  if (stack_pop(&stack, &out) != 0 || out != 10) {
+    fprintf(stderr, "FAIL: lifo_pop_10\n");
+    goto cleanup;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: lifo_empty_state\n");
+    goto cleanup;
+  }
+
+  passed = true;
+
+cleanup:
+  stack_destroy(&stack);
+  return passed;
+}
+
 int main(void) {
   static const struct test_case tests[] = {
       /* Lifecycle */
@@ -157,6 +524,24 @@ int main(void) {
       {"size_null_stack", test_stack_size_null_stack},
       {"is_empty_null_stack", test_stack_is_empty_null_stack},
       {"queries_zero_initialized", test_stack_queries_zero_initialized},
+
+      /* Element access */
+      {"peek_null_stack", test_stack_peek_null_stack},
+      {"peek_null_out", test_stack_peek_null_out},
+      {"peek_empty", test_stack_peek_empty},
+      {"peek_success", test_stack_peek_success},
+
+      /* Modifiers */
+      {"push_null_stack", test_stack_push_null_stack},
+      {"push_null_value", test_stack_push_null_value},
+      {"push_success", test_stack_push_success},
+      {"pop_null_stack", test_stack_pop_null_stack},
+      {"pop_null_out", test_stack_pop_null_out},
+      {"pop_empty", test_stack_pop_empty},
+      {"pop_success", test_stack_pop_success},
+
+      /* LIFO and state transitions */
+      {"lifo", test_stack_lifo},
   };
 
   const size_t count = sizeof(tests) / sizeof(tests[0]);
