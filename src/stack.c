@@ -70,3 +70,11 @@ int stack_pop(struct stack *stack, void *out) {
 
   return vector_pop_back(&stack->vec, out);
 }
+
+void stack_clear(struct stack *stack) {
+  if (stack == NULL) {
+    return;
+  }
+
+  vector_clear(&stack->vec);
+}

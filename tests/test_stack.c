@@ -434,6 +434,112 @@ static bool test_stack_pop_success(void) {
   return passed;
 }
 
+static bool test_stack_clear_null_stack(void) {
+  stack_clear(NULL);
+  return true;
+}
+
+static bool test_stack_clear_uninitialized_states(void) {
+  struct stack stack = {0};
+  stack_clear(&stack);
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: clear_uninitialized_states_zero\n");
+    return false;
+  }
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: clear_uninitialized_states_setup\n");
+    return false;
+  }
+
+  stack_destroy(&stack);
+  stack_clear(&stack);
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: clear_uninitialized_states_destroyed\n");
+    return false;
+  }
+
+  return true;
+}
+
+static bool test_stack_clear_empty(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: clear_empty_setup\n");
+    return false;
+  }
+
+  stack_clear(&stack);
+
+  bool passed = stack_is_in_empty_state(&stack);
+
+  if (!passed) {
+    fprintf(stderr, "FAIL: clear_empty_empty_state\n");
+  }
+
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_clear_nonempty_and_reuse(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_setup\n");
+    return false;
+  }
+
+  bool passed = false;
+
+  if (stack_push(&stack, &(int){10}) != 0) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_push_10\n");
+    goto cleanup;
+  }
+
+  if (stack_push(&stack, &(int){20}) != 0) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_push_20\n");
+    goto cleanup;
+  }
+
+  if (stack_push(&stack, &(int){30}) != 0 || stack_size(&stack) != 3) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_push_30\n");
+    goto cleanup;
+  }
+
+  stack_clear(&stack);
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_empty_state\n");
+    goto cleanup;
+  }
+
+  if (stack_push(&stack, &(int){40}) != 0) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_push_40\n");
+    goto cleanup;
+  }
+
+  int out = -999;
+
+  if (stack_pop(&stack, &out) != 0 || out != 40) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_pop\n");
+    goto cleanup;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: clear_nonempty_and_reuse_final_state\n");
+    goto cleanup;
+  }
+
+  passed = true;
+
+cleanup:
+  stack_destroy(&stack);
+  return passed;
+}
+
 static bool test_stack_lifo(void) {
   struct stack stack = {0};
 
@@ -539,6 +645,10 @@ int main(void) {
       {"pop_null_out", test_stack_pop_null_out},
       {"pop_empty", test_stack_pop_empty},
       {"pop_success", test_stack_pop_success},
+      {"clear_null_stack", test_stack_clear_null_stack},
+      {"clear_uninitialized_states", test_stack_clear_uninitialized_states},
+      {"clear_empty", test_stack_clear_empty},
+      {"clear_nonempty_and_reuse", test_stack_clear_nonempty_and_reuse},
 
       /* LIFO and state transitions */
       {"lifo", test_stack_lifo},
