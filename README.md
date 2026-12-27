@@ -13,6 +13,7 @@ A collection of data structures implemented in C11.
 | Doubly Linked List | Generic | [Design](docs/dlist.md), [Header](include/dlist.h) |
 | Stack | Generic | [Design](docs/stack.md), [Header](include/stack.h) |
 | Queue | Generic | [Design](docs/queue.md), [Header](include/queue.h) |
+| Deque | Generic | [Design](docs/deque.md), [Header](include/deque.h) |
 
 ## 3. Build and Test
 
