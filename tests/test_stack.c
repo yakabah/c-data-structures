@@ -51,18 +51,38 @@ static bool test_stack_init_zero_element_size(void) {
     return false;
   }
 
-  bool passed = true;
+  bool passed = false;
 
   if (stack_init(&stack, 0) != -1) {
     fprintf(stderr, "FAIL: init_zero_element_size_return_value\n");
-    passed = false;
+    goto cleanup;
   }
 
   if (!stack_is_in_empty_state(&stack)) {
     fprintf(stderr, "FAIL: init_zero_element_size_empty_state\n");
-    passed = false;
+    goto cleanup;
   }
 
+  if (stack_push(&stack, &(int){42}) != 0) {
+    fprintf(stderr, "FAIL: init_zero_element_size_push\n");
+    goto cleanup;
+  }
+
+  int out = 0;
+
+  if (stack_pop(&stack, &out) != 0 || out != 42) {
+    fprintf(stderr, "FAIL: init_zero_element_size_pop\n");
+    goto cleanup;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: init_zero_element_size_final_state\n");
+    goto cleanup;
+  }
+
+  passed = true;
+
+cleanup:
   stack_destroy(&stack);
   return passed;
 }
@@ -616,6 +636,228 @@ cleanup:
   return passed;
 }
 
+/* Integration tests */
+static bool test_stack_generic_struct(void) {
+  struct record {
+    int id;
+    double value;
+  };
+
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(struct record)) != 0) {
+    fprintf(stderr, "FAIL: generic_struct_setup\n");
+    return false;
+  }
+
+  bool passed = false;
+
+  struct record value = {
+      .id = 42,
+      .value = 3.25,
+  };
+
+  if (stack_push(&stack, &value) != 0) {
+    fprintf(stderr, "FAIL: generic_struct_push\n");
+    goto cleanup;
+  }
+
+  value.id = 100;
+  value.value = 9.5;
+
+  struct record out = {0};
+
+  if (stack_peek(&stack, &out) != 0 || out.id != 42 || out.value != 3.25) {
+    fprintf(stderr, "FAIL: generic_struct_peek\n");
+    goto cleanup;
+  }
+
+  if (stack_size(&stack) != 1) {
+    fprintf(stderr, "FAIL: generic_struct_size\n");
+    goto cleanup;
+  }
+
+  out = (struct record){0};
+
+  if (stack_pop(&stack, &out) != 0 || out.id != 42 || out.value != 3.25) {
+    fprintf(stderr, "FAIL: generic_struct_pop\n");
+    goto cleanup;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: generic_struct_empty_state\n");
+    goto cleanup;
+  }
+
+  passed = true;
+
+cleanup:
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_generic_pointer(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int *)) != 0) {
+    fprintf(stderr, "FAIL: generic_pointer_setup\n");
+    return false;
+  }
+
+  bool passed = false;
+
+  int value = 42;
+  int *ptr = &value;
+
+  if (stack_push(&stack, &ptr) != 0) {
+    fprintf(stderr, "FAIL: generic_pointer_push\n");
+    goto cleanup;
+  }
+
+  ptr = NULL;
+
+  int *out = NULL;
+
+  if (stack_peek(&stack, &out) != 0 || out != &value || *out != 42) {
+    fprintf(stderr, "FAIL: generic_pointer_peek\n");
+    goto cleanup;
+  }
+
+  value = 100;
+
+  out = NULL;
+
+  if (stack_pop(&stack, &out) != 0 || out != &value || *out != 100) {
+    fprintf(stderr, "FAIL: generic_pointer_pop\n");
+    goto cleanup;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: generic_pointer_empty_state\n");
+    goto cleanup;
+  }
+  passed = true;
+
+cleanup:
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_growth_and_lifo(void) {
+  const size_t count = 100;
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(size_t)) != 0) {
+    fprintf(stderr, "FAIL: growth_and_lifo_setup\n");
+    return false;
+  }
+
+  bool passed = false;
+
+  for (size_t i = 0; i < count; i++) {
+    if (stack_push(&stack, &i) != 0) {
+      fprintf(stderr, "FAIL: growth_and_lifo_push (i=%zu)\n", i);
+      goto cleanup;
+    }
+  }
+
+  if (stack_size(&stack) != count) {
+    fprintf(stderr, "FAIL: growth_and_lifo_size\n");
+    goto cleanup;
+  }
+
+  size_t out = count;
+
+  if (stack_peek(&stack, &out) != 0 || out != count - 1) {
+    fprintf(stderr, "FAIL: growth_and_lifo_peek\n");
+    goto cleanup;
+  }
+
+  for (size_t i = count; i > 0; i--) {
+    size_t expected = i - 1;
+    out = count;
+
+    if (stack_pop(&stack, &out) != 0 || out != expected) {
+      fprintf(stderr, "FAIL: growth_and_lifo_pop (i=%zu)\n", i);
+      goto cleanup;
+    }
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: growth_and_lifo_empty_state\n");
+    goto cleanup;
+  }
+
+  passed = true;
+
+cleanup:
+  stack_destroy(&stack);
+  return passed;
+}
+
+static bool test_stack_destroy_and_reinitialize(void) {
+  struct stack stack = {0};
+
+  if (stack_init(&stack, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_setup_int\n");
+    return false;
+  }
+
+  bool passed = false;
+
+  if (stack_push(&stack, &(int){42}) != 0) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_push_int\n");
+    goto cleanup;
+  }
+
+  stack_destroy(&stack);
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_destroyed_state\n");
+    return false;
+  }
+
+  if (stack_init(&stack, sizeof(double)) != 0) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_setup_double\n");
+    return false;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_reinitialized_state\n");
+    goto cleanup;
+  }
+
+  if (stack_push(&stack, &(double){3.25}) != 0) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_push_double\n");
+    goto cleanup;
+  }
+
+  double out = 0.0;
+
+  if (stack_peek(&stack, &out) != 0 || out != 3.25) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_peek\n");
+    goto cleanup;
+  }
+
+  out = 0.0;
+
+  if (stack_pop(&stack, &out) != 0 || out != 3.25) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_pop\n");
+    goto cleanup;
+  }
+
+  if (!stack_is_in_empty_state(&stack)) {
+    fprintf(stderr, "FAIL: destroy_and_reinitialize_empty_state\n");
+    goto cleanup;
+  }
+
+  passed = true;
+
+cleanup:
+  stack_destroy(&stack);
+  return passed;
+}
+
 int main(void) {
   static const struct test_case tests[] = {
       /* Lifecycle */
@@ -652,6 +894,12 @@ int main(void) {
 
       /* LIFO and state transitions */
       {"lifo", test_stack_lifo},
+
+      /* Integration tests */
+      {"generic_struct", test_stack_generic_struct},
+      {"generic_pointer", test_stack_generic_pointer},
+      {"growth_and_lifo", test_stack_growth_and_lifo},
+      {"destroy_and_reinitialize", test_stack_destroy_and_reinitialize},
   };
 
   const size_t count = sizeof(tests) / sizeof(tests[0]);
