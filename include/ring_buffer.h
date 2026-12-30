@@ -128,7 +128,12 @@ int ring_buffer_pop(struct ring_buffer *buffer, void *out);
 /**
  * @brief Removes all elements while retaining the allocated storage.
  *
+ * @post If the ring buffer is initialized, it remains initialized and empty,
+ *       retaining its capacity and element size.
+ *
  * @note Passing NULL has no effect.
+ * @note Zero-initialized and previously destroyed ring buffers are also
+ *       accepted and remain unchanged.
  */
 void ring_buffer_clear(struct ring_buffer *buffer);
 
