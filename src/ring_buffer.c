@@ -122,3 +122,19 @@ int ring_buffer_push(struct ring_buffer *buffer, const void *value) {
 
   return 0;
 }
+
+int ring_buffer_pop(struct ring_buffer *buffer, void *out) {
+  if (ring_buffer_is_empty(buffer)) {
+    return -1;
+  }
+
+  if (out != NULL) {
+    const unsigned char *address = element_at(buffer, buffer->head);
+    memcpy(out, address, buffer->element_size);
+  }
+
+  buffer->head = advance_index(buffer->head, 1, buffer->capacity);
+  buffer->size--;
+
+  return 0;
+}

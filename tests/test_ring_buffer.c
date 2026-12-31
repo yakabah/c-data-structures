@@ -349,6 +349,217 @@ cleanup:
   return passed;
 }
 
+static bool test_ring_buffer_pop_null_buffer(void) {
+  int out = 999;
+  return ring_buffer_pop(NULL, &out) == -1 && out == 999;
+}
+
+static bool test_ring_buffer_pop_empty(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_empty_setup\n");
+    return false;
+  }
+
+  const struct ring_buffer before = buffer;
+  int out = 999;
+
+  int ret = ring_buffer_pop(&buffer, &out);
+
+  bool passed =
+      ret == -1 && out == 999 && ring_buffer_state_equals(&buffer, &before);
+
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
+static bool test_ring_buffer_pop_success(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_success_setup\n");
+    return false;
+  }
+
+  bool passed = true;
+
+  if (ring_buffer_push(&buffer, &(int){10}) != 0 ||
+      ring_buffer_push(&buffer, &(int){20}) != 0) {
+    passed = false;
+    goto cleanup;
+  }
+
+  int out = 999;
+
+  int ret = ring_buffer_pop(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 10 &&
+            buffer.head == 1 &&
+            check_queries(&buffer, 1, 4, false, false) &&
+            ring_buffer_int_at_equals(&buffer, 1, 20);
+
+cleanup:
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
+static bool test_ring_buffer_pop_null_out(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_null_out_setup\n");
+    return false;
+  }
+
+  bool passed = true;
+
+  if (ring_buffer_push(&buffer, &(int){10}) != 0) {
+    passed = false;
+    goto cleanup;
+  }
+
+  int ret = ring_buffer_pop(&buffer, NULL);
+  passed &=
+      ret == 0 && check_queries(&buffer, 0, 4, true, false) && buffer.head == 1;
+
+cleanup:
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
+static bool test_ring_buffer_pop_capacity_one(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 1, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: pop_capacity_one_setup\n");
+    return false;
+  }
+
+  bool passed = true;
+
+  if (ring_buffer_push(&buffer, &(int){10}) != 0) {
+    passed = false;
+    goto cleanup;
+  }
+
+  int out = 999;
+
+  int ret = ring_buffer_pop(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 10 &&
+            check_queries(&buffer, 0, 1, true, false) &&
+            buffer.head == 0;
+
+  if (ring_buffer_push(&buffer, &(int){20}) != 0) {
+    passed = false;
+    goto cleanup;
+  }
+
+  out = 999;
+
+  ret = ring_buffer_pop(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 20 &&
+            check_queries(&buffer, 0, 1, true, false) &&
+            buffer.head == 0;
+
+cleanup:
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
+/* Ring buffer behavior */
+static bool test_ring_buffer_wrap_around(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 3, sizeof(int)) != 0) {
+    return false;
+  }
+
+  const int initial_values[] = {10, 20, 30};
+  const size_t initial_count =
+      sizeof(initial_values) / sizeof(initial_values[0]);
+
+  const int additional_values[] = {40, 50};
+  const size_t additional_count =
+      sizeof(additional_values) / sizeof(additional_values[0]);
+
+  const int expected_values[] = {30, 40, 50};
+  const size_t expected_count =
+      sizeof(expected_values) / sizeof(expected_values[0]);
+
+  bool passed = true;
+
+  for (size_t i = 0; i < initial_count; i++) {
+    passed &= ring_buffer_push(&buffer, &initial_values[i]) == 0 &&
+              check_queries(&buffer, i + 1, 3, false, i == 2);
+
+    if (!passed) {
+      goto cleanup;
+    }
+  }
+
+  int out = 999;
+
+  int ret = ring_buffer_pop(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 10 &&
+            check_queries(&buffer, 2, 3, false, false) &&
+            buffer.head == 1;
+
+  if (!passed) {
+    goto cleanup;
+  }
+
+  out = 999;
+
+  ret = ring_buffer_pop(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 20 &&
+            check_queries(&buffer, 1, 3, false, false) &&
+            buffer.head == 2;
+
+  if (!passed) {
+    goto cleanup;
+  }
+
+  for (size_t i = 0; i < additional_count; i++) {
+    passed &= ring_buffer_push(&buffer, &additional_values[i]) == 0 &&
+              check_queries(&buffer, i + 2, 3, false, i == 1);
+
+    if (!passed) {
+      goto cleanup;
+    }
+  }
+
+  passed &= check_queries(&buffer, 3, 3, false, true) &&
+            ring_buffer_int_at_equals(&buffer, 0, 40) &&
+            ring_buffer_int_at_equals(&buffer, 1, 50) &&
+            ring_buffer_int_at_equals(&buffer, 2, 30);
+
+  if (!passed) {
+    goto cleanup;
+  }
+
+  for (size_t i = 0; i < expected_count; i++) {
+    out = 999;
+
+    passed &= ring_buffer_pop(&buffer, &out) == 0 &&
+              out == expected_values[i] &&
+              check_queries(&buffer, 2 - i, 3, i == 2, false) &&
+              buffer.head == i;
+
+    if (!passed) {
+      goto cleanup;
+    }
+  }
+
+cleanup:
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
 int main(void) {
   static const struct test_case tests[] = {
       /* Lifecycle */
@@ -375,6 +586,12 @@ int main(void) {
       {"push_multiple", test_ring_buffer_push_multiple},
       {"push_full", test_ring_buffer_push_full},
       {"push_capacity_one", test_ring_buffer_push_capacity_one},
+      {"pop_null_buffer", test_ring_buffer_pop_null_buffer},
+      {"pop_empty", test_ring_buffer_pop_empty},
+      {"pop_success", test_ring_buffer_pop_success},
+      {"pop_null_out", test_ring_buffer_pop_null_out},
+      {"pop_capacity_one", test_ring_buffer_pop_capacity_one},
+      {"wrap_around", test_ring_buffer_wrap_around},
   };
 
   const size_t count = sizeof(tests) / sizeof(tests[0]);
