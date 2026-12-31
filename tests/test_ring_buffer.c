@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Function pointer types */
+typedef int (*ring_buffer_access_fn)(const struct ring_buffer *, void *);
+
 /* Test case definition */
 struct test_case {
   const char *name;
@@ -47,24 +50,6 @@ static bool ring_buffer_state_equals(const struct ring_buffer *actual,
          actual->element_size == expected->element_size;
 }
 
-static bool check_init_failure(size_t capacity, size_t element_size) {
-  struct ring_buffer buffer = {
-      .capacity = 10,
-      .element_size = sizeof(int),
-  };
-
-  const struct ring_buffer before = buffer;
-
-  int ret = ring_buffer_init(&buffer, capacity, element_size);
-
-  if (ret == 0) {
-    ring_buffer_destroy(&buffer);
-    return false;
-  }
-
-  return ret == -1 && ring_buffer_state_equals(&buffer, &before);
-}
-
 static bool check_queries(const struct ring_buffer *buffer,
                           size_t expected_size, size_t expected_capacity,
                           bool expected_empty, bool expected_full) {
@@ -93,6 +78,24 @@ static bool ring_buffer_int_at_equals(const struct ring_buffer *buffer,
 }
 
 /* Lifecycle */
+static bool check_init_failure(size_t capacity, size_t element_size) {
+  struct ring_buffer buffer = {
+      .capacity = 10,
+      .element_size = sizeof(int),
+  };
+
+  const struct ring_buffer before = buffer;
+
+  int ret = ring_buffer_init(&buffer, capacity, element_size);
+
+  if (ret == 0) {
+    ring_buffer_destroy(&buffer);
+    return false;
+  }
+
+  return ret == -1 && ring_buffer_state_equals(&buffer, &before);
+}
+
 static bool test_ring_buffer_init_success(void) {
   struct ring_buffer buffer = {0};
 
@@ -469,6 +472,226 @@ cleanup:
   return passed;
 }
 
+/* Element access */
+static bool check_access_null_buffer(ring_buffer_access_fn access) {
+  int out = 999;
+
+  return access(NULL, &out) == -1 && out == 999;
+}
+
+static bool check_access_null_out(ring_buffer_access_fn access) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    return false;
+  }
+
+  if (ring_buffer_push(&buffer, &(int){10}) != 0) {
+    ring_buffer_destroy(&buffer);
+    return false;
+  }
+
+  const struct ring_buffer before = buffer;
+  int ret = access(&buffer, NULL);
+  bool passed = ret == -1 && ring_buffer_state_equals(&buffer, &before);
+
+  ring_buffer_destroy(&buffer);
+
+  return passed;
+}
+
+static bool check_access_empty(ring_buffer_access_fn access) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    return false;
+  }
+
+  const struct ring_buffer before = buffer;
+
+  int out = 999;
+  int ret = access(&buffer, &out);
+  bool passed =
+      ret == -1 && out == 999 && ring_buffer_state_equals(&buffer, &before);
+
+  ring_buffer_destroy(&buffer);
+
+  return passed;
+}
+
+static bool check_access_success(ring_buffer_access_fn access, int expected) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    return false;
+  }
+
+  const int values[] = {10, 20, 30};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (ring_buffer_push(&buffer, &values[i]) != 0) {
+      ring_buffer_destroy(&buffer);
+      return false;
+    }
+  }
+
+  const struct ring_buffer before = buffer;
+
+  int out = 999;
+  int ret = access(&buffer, &out);
+  bool passed =
+      ret == 0 && out == expected && ring_buffer_state_equals(&buffer, &before);
+
+  for (size_t i = 0; i < count; i++) {
+    passed &= ring_buffer_int_at_equals(&buffer, i, values[i]);
+  }
+
+  ring_buffer_destroy(&buffer);
+
+  return passed;
+}
+
+static bool test_ring_buffer_front_null_buffer(void) {
+  return check_access_null_buffer(ring_buffer_front);
+}
+
+static bool test_ring_buffer_front_null_out(void) {
+  return check_access_null_out(ring_buffer_front);
+}
+
+static bool test_ring_buffer_front_empty(void) {
+  return check_access_empty(ring_buffer_front);
+}
+
+static bool test_ring_buffer_front_success(void) {
+  return check_access_success(ring_buffer_front, 10);
+}
+
+static bool test_ring_buffer_back_null_buffer(void) {
+  return check_access_null_buffer(ring_buffer_back);
+}
+
+static bool test_ring_buffer_back_null_out(void) {
+  return check_access_null_out(ring_buffer_back);
+}
+
+static bool test_ring_buffer_back_empty(void) {
+  return check_access_empty(ring_buffer_back);
+}
+
+static bool test_ring_buffer_back_success(void) {
+  return check_access_success(ring_buffer_back, 30);
+}
+
+static bool test_ring_buffer_access_singleton(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    return false;
+  }
+
+  if (ring_buffer_push(&buffer, &(int){42}) != 0) {
+    ring_buffer_destroy(&buffer);
+    return false;
+  }
+
+  const struct ring_buffer before = buffer;
+  int out = 999;
+  int ret = ring_buffer_front(&buffer, &out);
+  bool passed = ret == 0 &&
+                out == 42 &&
+                ring_buffer_state_equals(&buffer, &before) &&
+                ring_buffer_int_at_equals(&buffer, 0, 42);
+
+  out = 999;
+  ret = ring_buffer_back(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 42 &&
+            ring_buffer_state_equals(&buffer, &before) &&
+            ring_buffer_int_at_equals(&buffer, 0, 42);
+
+  ring_buffer_destroy(&buffer);
+
+  return passed;
+}
+
+static bool test_ring_buffer_access_wrap_around(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    return false;
+  }
+
+  const int initial_values[] = {10, 20, 30};
+  const size_t initial_count =
+      sizeof(initial_values) / sizeof(initial_values[0]);
+
+  const int additional_values[] = {40, 50};
+  const size_t additional_count =
+      sizeof(additional_values) / sizeof(additional_values[0]);
+
+  bool passed = true;
+
+  for (size_t i = 0; i < initial_count; i++) {
+    passed &= ring_buffer_push(&buffer, &initial_values[i]) == 0 &&
+              check_queries(&buffer, i + 1, 4, false, false);
+
+    if (!passed) {
+      goto cleanup;
+    }
+  }
+
+  int out = 999;
+
+  int ret = ring_buffer_pop(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 10 &&
+            check_queries(&buffer, 2, 4, false, false) &&
+            buffer.head == 1;
+
+  if (!passed) {
+    goto cleanup;
+  }
+
+  out = 999;
+
+  ret = ring_buffer_pop(&buffer, &out);
+  passed &= ret == 0 &&
+            out == 20 &&
+            check_queries(&buffer, 1, 4, false, false) &&
+            buffer.head == 2;
+
+  if (!passed) {
+    goto cleanup;
+  }
+
+  for (size_t i = 0; i < additional_count; i++) {
+    passed &= ring_buffer_push(&buffer, &additional_values[i]) == 0 &&
+              check_queries(&buffer, i + 2, 4, false, false);
+
+    if (!passed) {
+      goto cleanup;
+    }
+  }
+
+  const struct ring_buffer before = buffer;
+
+  out = 999;
+
+  passed &= check_queries(&buffer, 3, 4, false, false) &&
+            buffer.head == 2 &&
+            ring_buffer_front(&buffer, &out) == 0 &&
+            out == 30 &&
+            ring_buffer_back(&buffer, &out) == 0 &&
+            out == 50 &&
+            ring_buffer_state_equals(&buffer, &before);
+
+cleanup:
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
 /* Ring buffer behavior */
 static bool test_ring_buffer_wrap_around(void) {
   struct ring_buffer buffer = {0};
@@ -591,6 +814,20 @@ int main(void) {
       {"pop_success", test_ring_buffer_pop_success},
       {"pop_null_out", test_ring_buffer_pop_null_out},
       {"pop_capacity_one", test_ring_buffer_pop_capacity_one},
+
+      /* Element access */
+      {"front_null_buffer", test_ring_buffer_front_null_buffer},
+      {"front_null_out", test_ring_buffer_front_null_out},
+      {"front_empty", test_ring_buffer_front_empty},
+      {"front_success", test_ring_buffer_front_success},
+      {"back_null_buffer", test_ring_buffer_back_null_buffer},
+      {"back_null_out", test_ring_buffer_back_null_out},
+      {"back_empty", test_ring_buffer_back_empty},
+      {"back_success", test_ring_buffer_back_success},
+      {"access_singleton", test_ring_buffer_access_singleton},
+      {"access_wrap_around", test_ring_buffer_access_wrap_around},
+
+      /* Ring buffer behavior */
       {"wrap_around", test_ring_buffer_wrap_around},
   };
 

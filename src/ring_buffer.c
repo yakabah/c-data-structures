@@ -138,3 +138,27 @@ int ring_buffer_pop(struct ring_buffer *buffer, void *out) {
 
   return 0;
 }
+
+/* Element access */
+int ring_buffer_front(const struct ring_buffer *buffer, void *out) {
+  if (out == NULL || ring_buffer_is_empty(buffer)) {
+    return -1;
+  }
+
+  const unsigned char *address = element_at(buffer, buffer->head);
+  memcpy(out, address, buffer->element_size);
+
+  return 0;
+}
+
+int ring_buffer_back(const struct ring_buffer *buffer, void *out) {
+  if (out == NULL || ring_buffer_is_empty(buffer)) {
+    return -1;
+  }
+
+  size_t back = advance_index(buffer->head, buffer->size - 1, buffer->capacity);
+  const unsigned char *address = element_at(buffer, back);
+  memcpy(out, address, buffer->element_size);
+
+  return 0;
+}
