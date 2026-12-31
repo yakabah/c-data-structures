@@ -64,6 +64,15 @@ static bool check_init_failure(size_t capacity, size_t element_size) {
   return ret == -1 && ring_buffer_state_equals(&buffer, &before);
 }
 
+static bool check_queries(const struct ring_buffer *buffer,
+                          size_t expected_size, size_t expected_capacity,
+                          bool expected_empty, bool expected_full) {
+  return ring_buffer_size(buffer) == expected_size &&
+         ring_buffer_capacity(buffer) == expected_capacity &&
+         ring_buffer_is_empty(buffer) == expected_empty &&
+         ring_buffer_is_full(buffer) == expected_full;
+}
+
 /* Lifecycle */
 static bool test_ring_buffer_init_success(void) {
   struct ring_buffer buffer = {0};
@@ -147,6 +156,44 @@ static bool test_ring_buffer_destroy_repeated(void) {
   return true;
 }
 
+/* Queries */
+static bool test_ring_buffer_queries_null(void) {
+  return check_queries(NULL, 0, 0, true, false);
+}
+
+static bool test_ring_buffer_queries_zero_initialized(void) {
+  struct ring_buffer buffer = {0};
+
+  return check_queries(&buffer, 0, 0, true, false);
+}
+
+static bool test_ring_buffer_queries_destroyed(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 10, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: queries_destroyed_setup\n");
+    return false;
+  }
+
+  ring_buffer_destroy(&buffer);
+
+  return check_queries(&buffer, 0, 0, true, false);
+}
+
+static bool test_ring_buffer_queries_empty(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 10, sizeof(int)) != 0) {
+    fprintf(stderr, "FAIL: queries_empty_setup\n");
+    return false;
+  }
+
+  bool passed = check_queries(&buffer, 0, 10, true, false);
+
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
 int main(void) {
   static const struct test_case tests[] = {
       /* Lifecycle */
@@ -159,6 +206,12 @@ int main(void) {
       {"destroy_null", test_ring_buffer_destroy_null},
       {"destroy_zero_initialized", test_ring_buffer_destroy_zero_initialized},
       {"destroy_repeated", test_ring_buffer_destroy_repeated},
+
+      /* Queries */
+      {"queries_null", test_ring_buffer_queries_null},
+      {"queries_zero_initialized", test_ring_buffer_queries_zero_initialized},
+      {"queries_destroyed", test_ring_buffer_queries_destroyed},
+      {"queries_empty", test_ring_buffer_queries_empty},
   };
 
   const size_t count = sizeof(tests) / sizeof(tests[0]);

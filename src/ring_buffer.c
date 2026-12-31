@@ -55,3 +55,30 @@ void ring_buffer_destroy(struct ring_buffer *buffer) {
   free(buffer->data);
   *buffer = (struct ring_buffer){0};
 }
+
+/* Queries */
+size_t ring_buffer_size(const struct ring_buffer *buffer) {
+  if (buffer == NULL) {
+    return 0;
+  }
+
+  return buffer->size;
+}
+
+size_t ring_buffer_capacity(const struct ring_buffer *buffer) {
+  if (buffer == NULL) {
+    return 0;
+  }
+
+  return buffer->capacity;
+}
+
+bool ring_buffer_is_empty(const struct ring_buffer *buffer) {
+  return buffer == NULL || buffer->size == 0;
+}
+
+bool ring_buffer_is_full(const struct ring_buffer *buffer) {
+  return buffer != NULL &&
+         buffer->capacity > 0 &&
+         buffer->size == buffer->capacity;
+}
