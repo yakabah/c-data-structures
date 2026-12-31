@@ -19,6 +19,30 @@ static bool checked_mul_size(size_t a, size_t b, size_t *out) {
   return true;
 }
 
+static size_t advance_index(size_t index, size_t offset, size_t capacity) {
+  assert(capacity > 0);
+  assert(index < capacity);
+  assert(offset <= capacity);
+
+  size_t remaining = capacity - index;
+
+  if (offset < remaining) {
+    return index + offset;
+  }
+
+  return offset - remaining;
+}
+
+static unsigned char *element_at(const struct ring_buffer *buffer,
+                                 size_t index) {
+  assert(buffer != NULL);
+  assert(buffer->data != NULL);
+  assert(buffer->element_size > 0);
+  assert(index < buffer->capacity);
+
+  return buffer->data + index * buffer->element_size;
+}
+
 /* Lifecycle */
 int ring_buffer_init(struct ring_buffer *buffer, size_t capacity,
                      size_t element_size) {
@@ -81,4 +105,20 @@ bool ring_buffer_is_full(const struct ring_buffer *buffer) {
   return buffer != NULL &&
          buffer->capacity > 0 &&
          buffer->size == buffer->capacity;
+}
+
+/* Modifiers */
+int ring_buffer_push(struct ring_buffer *buffer, const void *value) {
+  if (buffer == NULL || value == NULL || ring_buffer_is_full(buffer)) {
+    return -1;
+  }
+
+  size_t tail = advance_index(buffer->head, buffer->size, buffer->capacity);
+  unsigned char *address = element_at(buffer, tail);
+
+  memcpy(address, value, buffer->element_size);
+
+  buffer->size++;
+
+  return 0;
 }
