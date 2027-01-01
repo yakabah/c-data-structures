@@ -14,6 +14,7 @@ A collection of data structures implemented in C11.
 | Stack | Generic | [Design](docs/stack.md), [Header](include/stack.h) |
 | Queue | Generic | [Design](docs/queue.md), [Header](include/queue.h) |
 | Deque | Generic | [Design](docs/deque.md), [Header](include/deque.h) |
+| Ring Buffer | Generic | [Design](docs/ring_buffer.md), [Header](include/ring_buffer.h) |
 
 ## 3. Build and Test
 
