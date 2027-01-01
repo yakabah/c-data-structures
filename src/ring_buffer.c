@@ -139,6 +139,15 @@ int ring_buffer_pop(struct ring_buffer *buffer, void *out) {
   return 0;
 }
 
+void ring_buffer_clear(struct ring_buffer *buffer) {
+  if (buffer == NULL) {
+    return;
+  }
+
+  buffer->size = 0;
+  buffer->head = 0;
+}
+
 /* Element access */
 int ring_buffer_front(const struct ring_buffer *buffer, void *out) {
   if (out == NULL || ring_buffer_is_empty(buffer)) {

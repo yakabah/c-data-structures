@@ -472,6 +472,137 @@ cleanup:
   return passed;
 }
 
+static bool test_ring_buffer_clear_null(void) {
+  ring_buffer_clear(NULL);
+  return true;
+}
+
+static bool test_ring_buffer_clear_uninitialized_states(void) {
+  struct ring_buffer buffer = {0};
+  ring_buffer_clear(&buffer);
+  bool passed = ring_buffer_is_in_zero_state(&buffer);
+
+  ring_buffer_destroy(&buffer);
+  ring_buffer_clear(&buffer);
+  passed &= ring_buffer_is_in_zero_state(&buffer);
+
+  return passed;
+}
+
+static bool test_ring_buffer_clear_empty(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    return false;
+  }
+
+  const struct ring_buffer before = buffer;
+  ring_buffer_clear(&buffer);
+
+  bool passed = ring_buffer_state_equals(&buffer, &before);
+
+  ring_buffer_destroy(&buffer);
+
+  return passed;
+}
+
+static bool test_ring_buffer_clear_nonempty_and_reuse(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 4, sizeof(int)) != 0) {
+    return false;
+  }
+
+  bool passed = ring_buffer_is_empty(&buffer);
+
+  if (ring_buffer_push(&buffer, &(int){10}) != 0 ||
+      !check_queries(&buffer, 1, 4, false, false)) {
+    passed = false;
+    goto cleanup;
+  }
+
+  if (ring_buffer_push(&buffer, &(int){20}) != 0 ||
+      !check_queries(&buffer, 2, 4, false, false)) {
+    passed = false;
+    goto cleanup;
+  }
+
+  const unsigned char *data_before = buffer.data;
+
+  ring_buffer_clear(&buffer);
+  passed &= buffer.data == data_before &&
+            ring_buffer_is_in_initial_state(&buffer, 4, sizeof(int));
+
+  if (!passed) {
+    goto cleanup;
+  }
+
+  if (ring_buffer_push(&buffer, &(int){30}) != 0 ||
+      !check_queries(&buffer, 1, 4, false, false)) {
+    passed = false;
+    goto cleanup;
+  }
+
+  int out = 999;
+
+  passed &= ring_buffer_pop(&buffer, &out) == 0 &&
+            out == 30 &&
+            buffer.head == 1 &&
+            ring_buffer_is_empty(&buffer);
+
+cleanup:
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
+static bool test_ring_buffer_clear_wrap_around(void) {
+  struct ring_buffer buffer = {0};
+
+  if (ring_buffer_init(&buffer, 3, sizeof(int)) != 0) {
+    return false;
+  }
+
+  bool passed = ring_buffer_is_empty(&buffer);
+
+  const int values[] = {10, 20, 30};
+  const size_t count = sizeof(values) / sizeof(values[0]);
+
+  for (size_t i = 0; i < count; i++) {
+    if (ring_buffer_push(&buffer, &values[i]) != 0 ||
+        !check_queries(&buffer, i + 1, 3, false, i == 2)) {
+      passed = false;
+      goto cleanup;
+    }
+  }
+
+  int out = 999;
+  passed &= ring_buffer_pop(&buffer, &out) == 0 &&
+            out == 10 &&
+            buffer.head == 1 &&
+            check_queries(&buffer, 2, 3, false, false);
+
+  if (!passed) {
+    goto cleanup;
+  }
+
+  if (ring_buffer_push(&buffer, &(int){40}) != 0 ||
+      !check_queries(&buffer, 3, 3, false, true)) {
+    passed = false;
+    goto cleanup;
+  }
+
+  const unsigned char *data_before = buffer.data;
+
+  ring_buffer_clear(&buffer);
+
+  passed &= buffer.data == data_before &&
+            ring_buffer_is_in_initial_state(&buffer, 3, sizeof(int));
+
+cleanup:
+  ring_buffer_destroy(&buffer);
+  return passed;
+}
+
 /* Element access */
 static bool check_access_null_buffer(ring_buffer_access_fn access) {
   int out = 999;
@@ -814,6 +945,12 @@ int main(void) {
       {"pop_success", test_ring_buffer_pop_success},
       {"pop_null_out", test_ring_buffer_pop_null_out},
       {"pop_capacity_one", test_ring_buffer_pop_capacity_one},
+      {"clear_null", test_ring_buffer_clear_null},
+      {"clear_uninitialized_states",
+       test_ring_buffer_clear_uninitialized_states},
+      {"clear_empty", test_ring_buffer_clear_empty},
+      {"clear_nonempty_and_reuse", test_ring_buffer_clear_nonempty_and_reuse},
+      {"clear_wrap_around", test_ring_buffer_clear_wrap_around},
 
       /* Element access */
       {"front_null_buffer", test_ring_buffer_front_null_buffer},
