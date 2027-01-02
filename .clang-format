@@ -4,6 +4,11 @@ TabWidth: 2
 UseTab: Never
 ColumnLimit: 80
 
+AlignArrayOfStructures: None
+PackArguments:
+  BinPack: OnePerLine
+BinPackLongBracedList: false
+
 BreakBeforeBinaryOperators: None
 BreakBinaryOperations:
   Default: Never
